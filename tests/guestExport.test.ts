@@ -6,6 +6,7 @@ const single: ExportGuest = {
   fullName: 'Thandiwe Nkosi',
   partnerName: null,
   guestSide: 'bride',
+  table: { tableNumber: 3 },
   phoneNumber: '+27821234567',
   inviteCode: '123456',
   inviteSentAt: '2026-11-01T10:00:00.000Z',
@@ -19,6 +20,7 @@ const couple: ExportGuest = {
   fullName: 'Sipho Dlamini',
   partnerName: 'Lerato Dlamini',
   guestSide: 'groom',
+  table: null,
   rsvp: { attending: 'one_only', allergyComment: null, wishText: null, submittedAt: null, updatedAt: null },
 };
 
@@ -29,13 +31,20 @@ describe('Excel export', () => {
     expect(sheetData[0][1]).toMatchObject({ value: 'Guest' });
   });
 
+  it('includes the table number', () => {
+    const { sheetData } = buildExcelSheet([single, couple]);
+    expect(sheetData[0][5]).toMatchObject({ value: 'Table' });
+    expect(sheetData[1][5]).toMatchObject({ value: 3 });
+    expect(sheetData[2][5]).toMatchObject({ value: '' });
+  });
+
   it('keeps the phone number as text and counts a couple as 2 people', () => {
     const { sheetData } = buildExcelSheet([couple]);
     const row = sheetData[1];
     expect(row[1]).toMatchObject({ value: 'Sipho Dlamini & Lerato Dlamini' });
     expect(row[3]).toMatchObject({ value: 2 });
-    expect(row[5]).toMatchObject({ value: '+27821234567', type: String });
-    expect(row[9]).toMatchObject({ value: 'Only one' });
+    expect(row[6]).toMatchObject({ value: '+27821234567', type: String });
+    expect(row[10]).toMatchObject({ value: 'Only one' });
   });
 });
 
@@ -44,8 +53,8 @@ describe('WhatsApp export', () => {
     const text = buildWhatsAppList([single, couple], ["Bride's side"]);
     expect(text).toContain("Filter: Bride's side");
     expect(text).toContain('3 people (2 invitations)');
-    expect(text).toContain('1. Thandiwe Nkosi - Pending');
-    expect(text).toContain('2. Couple Sipho Dlamini & Lerato Dlamini - Only one');
+    expect(text).toContain('1. Thandiwe Nkosi - Pending - Table 3');
+    expect(text).toContain('2. Couple Sipho Dlamini & Lerato Dlamini - Only one - No table');
   });
 
   it('omits the filter line when nothing is filtered', () => {

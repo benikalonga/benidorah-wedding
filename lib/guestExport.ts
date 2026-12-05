@@ -9,6 +9,7 @@ export interface ExportGuest {
   fullName: string;
   partnerName: string | null;
   guestSide: 'groom' | 'bride';
+  table: { tableNumber: number } | null;
   phoneNumber: string;
   inviteCode: string;
   inviteSentAt: string | null;
@@ -33,7 +34,11 @@ export function rsvpStatusLabel(status?: string): string {
   return 'Pending';
 }
 
-const SIDE_LABEL = { groom: "Groom's side", bride: "Bride's side" } as const;
+export const SIDE_LABEL = { groom: "Groom's side", bride: "Bride's side" } as const;
+
+export function tableLabel(g: Pick<ExportGuest, 'table'>): string {
+  return g.table ? `Table ${g.table.tableNumber}` : 'No table';
+}
 
 function toDate(value: string | null | undefined): Date | null {
   return value ? new Date(value) : null;
@@ -54,6 +59,7 @@ export function buildExcelSheet(guests: ExportGuest[]) {
     text(g.type === 'couple' ? 'Couple' : 'Single'),
     { value: guestHeads(g), type: Number },
     text(SIDE_LABEL[g.guestSide]),
+    g.table ? { value: g.table.tableNumber, type: Number } : text(''),
     // String type keeps "+27…" as typed instead of Excel turning it into a number.
     text(g.phoneNumber),
     text(g.inviteCode),
@@ -74,6 +80,7 @@ export function buildExcelSheet(guests: ExportGuest[]) {
         'Type',
         'People',
         'Side',
+        'Table',
         'Phone',
         'Invite code',
         'Invitation sent',
@@ -92,6 +99,7 @@ export function buildExcelSheet(guests: ExportGuest[]) {
       { width: 9 },
       { width: 8 },
       { width: 13 },
+      { width: 7 },
       { width: 16 },
       { width: 11 },
       { width: 15 },
@@ -112,7 +120,7 @@ export function buildExcelSheet(guests: ExportGuest[]) {
 export function buildWhatsAppList(guests: ExportGuest[], filterSummary: string[]): string {
   const lines = guests.map(
     (g, i) =>
-      `${i + 1}. ${g.type === 'couple' ? 'Couple ' : ''}${guestDisplayName(g)} - ${rsvpStatusLabel(g.rsvp?.attending)}`,
+      `${i + 1}. ${g.type === 'couple' ? 'Couple ' : ''}${guestDisplayName(g)} - ${rsvpStatusLabel(g.rsvp?.attending)} - ${tableLabel(g)}`,
   );
   const people = headcount(guests);
   return [

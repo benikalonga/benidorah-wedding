@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { buildInvitationWaLink, buildReminderWaLink } from '@/lib/invitation';
 import { guestHeads, headcount } from '@/lib/headcount';
 import { buildExcelSheet, buildWhatsAppList } from '@/lib/guestExport';
+import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient';
 import type { Locale } from '@/lib/i18n';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
@@ -27,6 +28,7 @@ interface GuestRow {
   partnerName: string | null;
   phoneNumber: string;
   guestSide: 'groom' | 'bride';
+  table: { tableNumber: number } | null;
   userHashCode: string;
   inviteCode: string;
   linkOpenedAt: string | null;
@@ -200,32 +202,13 @@ function InvitedPageInner() {
     return parts;
   }, [query, sideFilter, attendingFilter, sentFilter, openedFilter, presentFilter]);
 
-  async function exportExcel() {
-    try {
-      const { default: writeExcelFile } = await import('write-excel-file/universal');
-      const { sheetData, columns } = buildExcelSheet(filtered);
-      const blob = await writeExcelFile(sheetData, { columns }).toBlob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `invited-rsvps-${new Date().toISOString().slice(0, 10)}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      toast.error('Could not create the Excel file');
-    }
+  function exportExcel() {
+    const { sheetData, columns } = buildExcelSheet(filtered);
+    downloadXlsx(sheetData, columns, datedFileName('invited-rsvps'));
   }
 
-  async function exportWhatsApp() {
-    const text = buildWhatsAppList(filtered, filterSummary);
-    // Copied as well, in case the list is too long for WhatsApp to pre-fill.
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success('List copied. Choose a chat in WhatsApp, or paste it.');
-    } catch {
-      // Clipboard can be blocked; the wa.me link below still carries the text.
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  function exportWhatsApp() {
+    shareOnWhatsApp(buildWhatsAppList(filtered, filterSummary));
   }
 
   const hasActiveFilter =

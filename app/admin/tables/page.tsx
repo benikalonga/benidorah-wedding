@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
@@ -14,7 +14,16 @@ import Card from '@/components/admin/ui/Card';
 import Badge from '@/components/admin/ui/Badge';
 import EmptyState from '@/components/admin/ui/EmptyState';
 import Skeleton from '@/components/admin/ui/Skeleton';
-import { IconPlus, IconEdit, IconTrash, IconTable } from '@/components/admin/ui/icons';
+import { IconPlus, IconEdit, IconTrash, IconTable, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
+import { headcount } from '@/lib/headcount';
+import {
+  buildSeatingExcelSheet,
+  buildSeatingGroups,
+  buildSeatingWhatsAppList,
+  type SeatingGuest,
+  type SeatingOptions,
+} from '@/lib/tableExport';
+import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient';
 
 interface TableRow {
   id: string;
@@ -48,6 +57,34 @@ function TablesPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportGuests, setExportGuests] = useState<SeatingGuest[] | null>(null);
+  const [exportOptions, setExportOptions] = useState<SeatingOptions>({ onlyAttending: true, excludeEmpty: true });
+
+  // The seating export needs every guest's RSVP status, which the tables
+  // list doesn't carry — fetched fresh each time the export dialog opens.
+  async function openExport() {
+    setExportGuests(null);
+    setExportOpen(true);
+    const data = await fetch('/api/admin/guests').then((r) => r.json());
+    setExportGuests(data.guests || []);
+  }
+
+  const exportGroups = useMemo(
+    () => (tables && exportGuests ? buildSeatingGroups(tables, exportGuests, exportOptions) : null),
+    [tables, exportGuests, exportOptions],
+  );
+
+  function exportExcel() {
+    if (!exportGroups) return;
+    const { sheetData, columns } = buildSeatingExcelSheet(exportGroups);
+    downloadXlsx(sheetData, columns, datedFileName('seating-plan'));
+  }
+
+  function exportWhatsApp() {
+    if (!exportGroups) return;
+    shareOnWhatsApp(buildSeatingWhatsAppList(exportGroups, exportOptions));
+  }
 
   async function load() {
     const data = await fetch('/api/admin/tables').then((r) => r.json());
@@ -127,9 +164,19 @@ function TablesPageInner() {
       <PageHeader
         title="Tables"
         action={
-          <Button variant="gold" icon={<IconPlus width={16} height={16} />} onClick={openAdd}>
-            Add table
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              icon={<IconDownload width={16} height={16} />}
+              onClick={openExport}
+              disabled={!tables?.length}
+            >
+              Export
+            </Button>
+            <Button variant="gold" icon={<IconPlus width={16} height={16} />} onClick={openAdd}>
+              Add table
+            </Button>
+          </div>
         }
       />
 
@@ -200,6 +247,63 @@ function TablesPageInner() {
           })}
         </div>
       )}
+
+      <Dialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        title="Export seating plan"
+        description="Every table with its guests and their RSVP status."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              icon={<IconWhatsApp width={16} height={16} />}
+              disabled={!exportGroups?.length}
+              onClick={exportWhatsApp}
+            >
+              WhatsApp
+            </Button>
+            <Button
+              variant="primary"
+              icon={<IconDownload width={16} height={16} />}
+              disabled={!exportGroups?.length}
+              onClick={exportExcel}
+            >
+              Excel (.xlsx)
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {(
+            [
+              ['onlyAttending', 'Only include attending guests', 'Attending in full or only one of a couple.'],
+              ['excludeEmpty', 'Exclude empty tables', 'Tables with no guests left after the option above.'],
+            ] as const
+          ).map(([key, label, hint]) => (
+            <label key={key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-onyx/10 px-4 py-3">
+              <input
+                type="checkbox"
+                checked={exportOptions[key]}
+                onChange={(e) => setExportOptions({ ...exportOptions, [key]: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-champagne-gold"
+              />
+              <span>
+                <span className="block text-sm font-medium text-onyx">{label}</span>
+                <span className="block text-xs text-charcoal/55">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-sm text-charcoal/60">
+            {exportGroups === null
+              ? 'Loading guests…'
+              : exportGroups.length === 0
+                ? 'Nothing to export with these options.'
+                : `${exportGroups.filter((g) => g.table).length} tables, ${headcount(exportGroups.flatMap((g) => g.guests))} people` +
+                  (exportGroups.some((g) => !g.table) ? ' (including guests with no table)' : '')}
+          </p>
+        </div>
+      </Dialog>
 
       <Dialog
         open={dialogOpen}
