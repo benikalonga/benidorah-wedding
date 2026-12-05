@@ -6,6 +6,7 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 import { buildInvitationWaLink, buildReminderWaLink } from '@/lib/invitation';
 import { guestHeads, headcount } from '@/lib/headcount';
+import { buildExcelSheet, buildWhatsAppList } from '@/lib/guestExport';
 import type { Locale } from '@/lib/i18n';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
@@ -17,7 +18,7 @@ import Card from '@/components/admin/ui/Card';
 import EmptyState from '@/components/admin/ui/EmptyState';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { Input, Select } from '@/components/admin/ui/form';
-import { IconMail, IconSearch, IconCheck, IconBell } from '@/components/admin/ui/icons';
+import { IconMail, IconSearch, IconCheck, IconBell, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
 
 interface GuestRow {
   id: string;
@@ -36,6 +37,7 @@ interface GuestRow {
     allergyComment: string | null;
     wishText: string | null;
     submittedAt: string | null;
+    updatedAt: string | null;
   } | null;
 }
 
@@ -43,9 +45,27 @@ interface GuestRow {
 // until then, flip back to true to bring it back.
 const SHOW_PRESENT_BUTTON = false;
 
-type AttendingFilter = 'all' | 'responded' | 'yes' | 'one_only' | 'declined' | 'pending';
+type AttendingFilter = 'all' | 'responded' | 'attending' | 'yes' | 'one_only' | 'declined' | 'pending';
 type YesNoFilter = 'all' | 'yes' | 'no';
 type SideFilter = 'all' | 'groom' | 'bride';
+type SortKey = 'alpha' | 'invited' | 'updated';
+
+const ATTENDING_FILTER_LABEL: Record<Exclude<AttendingFilter, 'all'>, string> = {
+  responded: "RSVP'd",
+  attending: 'Attending',
+  yes: 'Attending (full)',
+  one_only: 'Only one',
+  declined: 'Declined',
+  pending: 'Pending',
+};
+
+// Newest first; rows without that date go to the bottom, A–Z among themselves.
+function byDateDesc(a: string | null | undefined, b: string | null | undefined) {
+  if (a && b) return new Date(b).getTime() - new Date(a).getTime();
+  if (a) return -1;
+  if (b) return 1;
+  return 0;
+}
 
 function isDeclined(status?: string) {
   return status === 'no' || status === 'none';
@@ -108,6 +128,7 @@ function InvitedPageInner() {
   const [sentFilter, setSentFilter] = useState<YesNoFilter>('all');
   const [openedFilter, setOpenedFilter] = useState<YesNoFilter>('all');
   const [presentFilter, setPresentFilter] = useState<YesNoFilter>('all');
+  const [sortKey, setSortKey] = useState<SortKey>('alpha');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   function load() {
@@ -126,7 +147,7 @@ function InvitedPageInner() {
     const side = searchParams.get('side');
     if (side === 'groom' || side === 'bride') setSideFilter(side);
     const attending = searchParams.get('attending');
-    if (attending && ['responded', 'yes', 'one_only', 'declined', 'pending'].includes(attending)) {
+    if (attending && ['responded', 'attending', 'yes', 'one_only', 'declined', 'pending'].includes(attending)) {
       setAttendingFilter(attending as AttendingFilter);
     }
     const sent = searchParams.get('sent');
@@ -140,10 +161,12 @@ function InvitedPageInner() {
   const filtered = useMemo(() => {
     if (!guests) return [];
     const q = query.trim().toLowerCase();
-    return guests.filter((g) => {
+    const list = guests.filter((g) => {
       if (sideFilter !== 'all' && g.guestSide !== sideFilter) return false;
       if (attendingFilter === 'responded' && isPending(g)) return false;
       if (attendingFilter === 'pending' && !isPending(g)) return false;
+      // "Attending" = anyone coming at all: full attendance or one of a couple.
+      if (attendingFilter === 'attending' && g.rsvp?.attending !== 'yes' && g.rsvp?.attending !== 'one_only') return false;
       if (attendingFilter === 'yes' && g.rsvp?.attending !== 'yes') return false;
       if (attendingFilter === 'one_only' && g.rsvp?.attending !== 'one_only') return false;
       if (attendingFilter === 'declined' && !isDeclined(g.rsvp?.attending)) return false;
@@ -156,7 +179,54 @@ function InvitedPageInner() {
       if (!q) return true;
       return g.fullName.toLowerCase().includes(q) || g.partnerName?.toLowerCase().includes(q);
     });
-  }, [guests, query, sideFilter, attendingFilter, sentFilter, openedFilter, presentFilter]);
+    const alpha = (a: GuestRow, b: GuestRow) => a.fullName.localeCompare(b.fullName);
+    return [...list].sort((a, b) => {
+      if (sortKey === 'invited') return byDateDesc(a.inviteSentAt, b.inviteSentAt) || alpha(a, b);
+      // "Date updated" = when the guest's RSVP was last changed (by them or an admin).
+      if (sortKey === 'updated') return byDateDesc(a.rsvp?.updatedAt, b.rsvp?.updatedAt) || alpha(a, b);
+      return alpha(a, b);
+    });
+  }, [guests, query, sideFilter, attendingFilter, sentFilter, openedFilter, presentFilter, sortKey]);
+
+  // Human-readable version of the active search/filters, for the WhatsApp export.
+  const filterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (query.trim()) parts.push(`"${query.trim()}"`);
+    if (sideFilter !== 'all') parts.push(sideFilter === 'groom' ? "Groom's side" : "Bride's side");
+    if (attendingFilter !== 'all') parts.push(ATTENDING_FILTER_LABEL[attendingFilter]);
+    if (sentFilter !== 'all') parts.push(sentFilter === 'yes' ? 'Invitation sent' : 'Invitation not sent');
+    if (openedFilter !== 'all') parts.push(openedFilter === 'yes' ? 'Link opened' : 'Link not opened');
+    if (presentFilter !== 'all') parts.push(presentFilter === 'yes' ? 'Present' : 'Not present');
+    return parts;
+  }, [query, sideFilter, attendingFilter, sentFilter, openedFilter, presentFilter]);
+
+  async function exportExcel() {
+    try {
+      const { default: writeExcelFile } = await import('write-excel-file/universal');
+      const { sheetData, columns } = buildExcelSheet(filtered);
+      const blob = await writeExcelFile(sheetData, { columns }).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invited-rsvps-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error('Could not create the Excel file');
+    }
+  }
+
+  async function exportWhatsApp() {
+    const text = buildWhatsAppList(filtered, filterSummary);
+    // Copied as well, in case the list is too long for WhatsApp to pre-fill.
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('List copied. Choose a chat in WhatsApp, or paste it.');
+    } catch {
+      // Clipboard can be blocked; the wa.me link below still carries the text.
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  }
 
   const hasActiveFilter =
     !!query ||
@@ -342,6 +412,39 @@ function InvitedPageInner() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Invited & RSVP Tracking"
+        action={
+          <RadixMenu.Root>
+            <RadixMenu.Trigger asChild>
+              <Button variant="outline" size="sm" icon={<IconDownload width={14} height={14} />} disabled={!filtered.length}>
+                Export
+              </Button>
+            </RadixMenu.Trigger>
+            <RadixMenu.Portal>
+              <RadixMenu.Content
+                align="end"
+                sideOffset={6}
+                className="z-50 min-w-[12rem] overflow-hidden rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
+                  data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95
+                  data-[state=closed]:animate-out data-[state=closed]:fade-out"
+              >
+                <RadixMenu.Item
+                  onSelect={exportExcel}
+                  className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+                >
+                  <IconDownload width={14} height={14} />
+                  Excel (.xlsx)
+                </RadixMenu.Item>
+                <RadixMenu.Item
+                  onSelect={exportWhatsApp}
+                  className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+                >
+                  <IconWhatsApp width={14} height={14} />
+                  WhatsApp
+                </RadixMenu.Item>
+              </RadixMenu.Content>
+            </RadixMenu.Portal>
+          </RadixMenu.Root>
+        }
         meta={
           stats && (
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-charcoal/55">
@@ -382,10 +485,11 @@ function InvitedPageInner() {
             onChange={(e) => setAttendingFilter(e.target.value as AttendingFilter)}
             className="w-auto min-w-[9rem]"
           >
-            <option value="all">All RSVP statuses</option>
+            <option value="all">All statuses</option>
             <option value="responded">RSVP&apos;d</option>
+            <option value="attending">Attending</option>
             <option value="yes">Attending (full)</option>
-            <option value="one_only">One only</option>
+            <option value="one_only">Only one</option>
             <option value="declined">Declined</option>
             <option value="pending">Pending</option>
           </Select>
@@ -415,6 +519,16 @@ function InvitedPageInner() {
             <option value="all">Present or not</option>
             <option value="yes">Present</option>
             <option value="no">Not present</option>
+          </Select>
+          <Select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="w-auto min-w-[9rem]"
+            aria-label="Sort by"
+          >
+            <option value="alpha">Sort: A–Z</option>
+            <option value="invited">Sort: Date invited</option>
+            <option value="updated">Sort: Date updated</option>
           </Select>
           <Button variant="ghost" size="sm" disabled={!hasActiveFilter} onClick={resetFilters}>
             Clear filters
@@ -456,8 +570,13 @@ function InvitedPageInner() {
                 {filtered.map((g) => (
                   <Tr key={g.id}>
                     <Td className="min-w-[12rem] font-medium">
-                      {g.fullName}
-                      {g.partnerName ? ` & ${g.partnerName}` : ''}
+                      <div className="flex items-center gap-2">
+                        {g.type === 'couple' && <Badge tone="green">Couple</Badge>}
+                        <span>
+                          {g.fullName}
+                          {g.partnerName ? ` & ${g.partnerName}` : ''}
+                        </span>
+                      </div>
                     </Td>
                     <Td>
                       {g.inviteSentAt ? (
@@ -492,10 +611,13 @@ function InvitedPageInner() {
             {filtered.map((g) => (
               <Card key={g.id} padded={false} className="p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium text-onyx">
-                    {g.fullName}
-                    {g.partnerName ? ` & ${g.partnerName}` : ''}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    {g.type === 'couple' && <Badge tone="green">Couple</Badge>}
+                    <p className="text-sm font-medium text-onyx">
+                      {g.fullName}
+                      {g.partnerName ? ` & ${g.partnerName}` : ''}
+                    </p>
+                  </div>
                   <AttendingBadgeMenu g={g} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
