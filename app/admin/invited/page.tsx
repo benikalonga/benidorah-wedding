@@ -591,6 +591,10 @@ function InvitedPageInner() {
           </div>
 
           <div className="space-y-3 md:hidden">
+            {/* Phones get cards instead of the table, so repeat its "Guest (n)" header here. */}
+            <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-charcoal/50">
+              Guest <span className="ml-1 text-charcoal/40">({headcount(filtered)})</span>
+            </p>
             {filtered.map((g) => (
               <Card key={g.id} padded={false} className="p-4">
                 <div className="flex items-start justify-between gap-2">
