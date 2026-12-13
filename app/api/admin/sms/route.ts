@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const json = await req.json().catch(() => null);
   const parsed = bulkSmsSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Write a message and choose who to send it to.' }, { status: 400 });
+    return NextResponse.json({ error: 'Write a message that fits in one SMS and choose who to send it to.' }, { status: 400 });
   }
   if (!isSmsConfigured()) {
     return NextResponse.json({ error: "Africa's Talking is not set up on the server yet." }, { status: 503 });

@@ -10,7 +10,7 @@ import { Field, Input, Textarea } from './ui/form';
 import { IconMessage } from './ui/icons';
 import { guestDisplayName, rsvpStatusLabel } from '@/lib/guestExport';
 import { isAttending } from '@/lib/tableExport';
-import { defaultWeddingSms, normalizeSmsPhone, smsParts, SMS_MAX_LENGTH } from '@/lib/sms';
+import { defaultWeddingSms, fitsOneSms, normalizeSmsPhone, plainPunctuation, smsLength } from '@/lib/sms';
 
 export interface SmsGuest {
   id: string;
@@ -49,7 +49,8 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
   const recipients = allAttending ? sorted.filter(isAttending) : sorted.filter((g) => selected.has(g.id));
   const phones = new Set(recipients.map((g) => normalizeSmsPhone(g.phoneNumber)).filter(Boolean));
   const unreachable = recipients.filter((g) => !normalizeSmsPhone(g.phoneNumber));
-  const parts = smsParts(message.trim());
+  const { used, limit } = smsLength(message.trim());
+  const tooLong = !fitsOneSms(message.trim());
 
   function toggle(id: string) {
     const next = new Set(selected);
@@ -69,7 +70,7 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
   async function handleSend() {
     const ok = await confirm({
       title: `Send SMS to ${plural(phones.size, 'number', 'numbers')}?`,
-      description: `This sends ${plural(phones.size * parts, 'SMS', 'SMS')} from your Africa's Talking balance and can't be undone.`,
+      description: `This sends ${phones.size} SMS from your Africa's Talking balance and can't be undone.`,
       confirmLabel: 'Send now',
     });
     if (!ok) return;
@@ -124,7 +125,7 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
               <Button variant="ghost" disabled={sending} onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" loading={sending} disabled={!phones.size || !message.trim()} onClick={handleSend}>
+              <Button variant="primary" loading={sending} disabled={!phones.size || !message.trim() || tooLong} onClick={handleSend}>
                 Send
               </Button>
             </>
@@ -160,14 +161,18 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
           <div className="flex flex-col gap-4">
             <Field
               label="Message"
-              hint={`${message.length} characters, ${parts} SMS per person. Accents like ê or emojis can make it cost more.`}
+              hint={`${used}/${limit} characters, 1 SMS per person.${limit < 160 ? ' An emoji or special accent lowers the limit to 70.' : ''}`}
+              error={
+                tooLong
+                  ? `${used}/${limit} characters: too long for one SMS, remove ${used - limit}.${limit < 160 ? ' An emoji or special accent lowers the limit to 70.' : ''}`
+                  : undefined
+              }
             >
               <Textarea
-                rows={7}
-                maxLength={SMS_MAX_LENGTH}
+                rows={5}
                 value={message}
                 disabled={sending}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => setMessage(plainPunctuation(e.target.value))}
               />
             </Field>
 
@@ -261,7 +266,7 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
             <div className="text-sm text-charcoal/60">
               <p>
                 {phones.size
-                  ? `Goes to ${plural(phones.size, 'phone number', 'phone numbers')}, ${phones.size * parts} SMS in total.`
+                  ? `Goes to ${plural(phones.size, 'phone number', 'phone numbers')}.`
                   : allAttending
                     ? 'No attending guest with a phone number yet.'
                     : 'Choose at least one guest.'}

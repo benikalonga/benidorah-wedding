@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultWeddingSms, normalizeSmsPhone, smsParts } from '@/lib/sms';
+import { defaultWeddingSms, fitsOneSms, normalizeSmsPhone, plainPunctuation, smsLength } from '@/lib/sms';
 import { sendBulkSms } from '@/lib/africasTalking';
 import { bulkSmsSchema } from '@/lib/validation';
 
@@ -19,17 +19,23 @@ describe('SMS phone numbers', () => {
 });
 
 describe('SMS length', () => {
-  it('counts billed parts, with the shorter limit for non-GSM text', () => {
-    expect(smsParts('a'.repeat(160))).toBe(1);
-    expect(smsParts('a'.repeat(161))).toBe(2);
-    expect(smsParts('ê'.repeat(70))).toBe(1);
-    expect(smsParts('ê'.repeat(71))).toBe(2);
+  it('allows 160 characters, or 70 with non-GSM text', () => {
+    expect(fitsOneSms('a'.repeat(160))).toBe(true);
+    expect(fitsOneSms('a'.repeat(161))).toBe(false);
+    expect(fitsOneSms('ê'.repeat(70))).toBe(true);
+    expect(fitsOneSms('ê'.repeat(71))).toBe(false);
+    expect(smsLength('€')).toEqual({ used: 2, limit: 160 });
   });
 
-  it('default text has the date, time, address and link', () => {
+  it('turns phone-keyboard punctuation into plain characters', () => {
+    expect(plainPunctuation('We can\u2019t \u201Cwait\u201D \u2014 soon\u2026')).toBe('We can\'t "wait" - soon...');
+  });
+
+  it('default text has the date, time, address and link, in one SMS', () => {
     const text = defaultWeddingSms();
-    for (const part of ['23 December 2026', '14:00', 'Suitability Gardens', '236 1st Rd', 'http']) expect(text).toContain(part);
-    expect(smsParts(text)).toBe(2);
+    for (const part of ['23 Dec 2026', '14:00', 'Suitability Gardens', '236 1st Rd', 'http']) expect(text).toContain(part);
+    expect(smsLength(text).limit).toBe(160);
+    expect(fitsOneSms(text)).toBe(true);
   });
 });
 
@@ -38,6 +44,7 @@ describe('Bulk SMS request', () => {
     expect(bulkSmsSchema.safeParse({ message: 'Hi', allAttending: true }).success).toBe(true);
     expect(bulkSmsSchema.safeParse({ message: 'Hi', allAttending: false, guestIds: [] }).success).toBe(false);
     expect(bulkSmsSchema.safeParse({ message: '  ', allAttending: true }).success).toBe(false);
+    expect(bulkSmsSchema.safeParse({ message: 'a'.repeat(161), allAttending: true }).success).toBe(false);
   });
 });
 
