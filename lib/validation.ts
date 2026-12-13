@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SMS_MAX_LENGTH } from './sms';
 
 export const rsvpSchema = z.object({
   attending: z.enum(['yes', 'no', 'one_only', 'none']),
@@ -21,6 +22,14 @@ export const guestInputSchema = z.object({
   guestSide: z.enum(['groom', 'bride']),
   tableId: z.string().uuid(),
 });
+
+export const bulkSmsSchema = z
+  .object({
+    message: z.string().trim().min(1).max(SMS_MAX_LENGTH),
+    allAttending: z.boolean(),
+    guestIds: z.array(z.string().uuid()).max(1000).default([]),
+  })
+  .refine((v) => v.allAttending || v.guestIds.length > 0);
 
 export const tableInputSchema = z.object({
   tableNumber: z.number().int().positive(),

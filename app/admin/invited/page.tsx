@@ -11,6 +11,7 @@ import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient
 import type { Locale } from '@/lib/i18n';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
+import SendSmsDialog from '@/components/admin/SendSmsDialog';
 import WhatsAppSendButton from '@/components/admin/ui/WhatsAppSendButton';
 import { useConfirm } from '@/components/admin/ui/ConfirmDialog';
 import { Table, Thead, Tbody, Tr, Th, Td } from '@/components/admin/ui/Table';
@@ -396,37 +397,40 @@ function InvitedPageInner() {
       <PageHeader
         title="Invited & RSVP Tracking"
         action={
-          <RadixMenu.Root>
-            <RadixMenu.Trigger asChild>
-              <Button variant="outline" size="sm" icon={<IconDownload width={14} height={14} />} disabled={!filtered.length}>
-                Export
-              </Button>
-            </RadixMenu.Trigger>
-            <RadixMenu.Portal>
-              <RadixMenu.Content
-                align="end"
-                sideOffset={6}
-                className="z-50 min-w-[12rem] overflow-hidden rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
-                  data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95
-                  data-[state=closed]:animate-out data-[state=closed]:fade-out"
-              >
-                <RadixMenu.Item
-                  onSelect={exportExcel}
-                  className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+          <div className="flex items-center gap-2">
+            <SendSmsDialog guests={guests ?? []} />
+            <RadixMenu.Root>
+              <RadixMenu.Trigger asChild>
+                <Button variant="outline" size="sm" icon={<IconDownload width={14} height={14} />} disabled={!filtered.length}>
+                  Export
+                </Button>
+              </RadixMenu.Trigger>
+              <RadixMenu.Portal>
+                <RadixMenu.Content
+                  align="end"
+                  sideOffset={6}
+                  className="z-50 min-w-[12rem] overflow-hidden rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
+                    data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95
+                    data-[state=closed]:animate-out data-[state=closed]:fade-out"
                 >
-                  <IconDownload width={14} height={14} />
-                  Excel (.xlsx)
-                </RadixMenu.Item>
-                <RadixMenu.Item
-                  onSelect={exportWhatsApp}
-                  className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
-                >
-                  <IconWhatsApp width={14} height={14} />
-                  WhatsApp
-                </RadixMenu.Item>
-              </RadixMenu.Content>
-            </RadixMenu.Portal>
-          </RadixMenu.Root>
+                  <RadixMenu.Item
+                    onSelect={exportExcel}
+                    className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+                  >
+                    <IconDownload width={14} height={14} />
+                    Excel (.xlsx)
+                  </RadixMenu.Item>
+                  <RadixMenu.Item
+                    onSelect={exportWhatsApp}
+                    className="flex cursor-pointer items-center gap-2 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+                  >
+                    <IconWhatsApp width={14} height={14} />
+                    WhatsApp
+                  </RadixMenu.Item>
+                </RadixMenu.Content>
+              </RadixMenu.Portal>
+            </RadixMenu.Root>
+          </div>
         }
         meta={
           stats && (
