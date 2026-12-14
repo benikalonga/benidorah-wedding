@@ -16,15 +16,28 @@ export default function WhatsAppSendButton({
   label,
   icon,
   onSend,
+  sentAt,
+  onClearSent,
 }: {
   label: string;
   icon?: ReactNode;
   onSend: (locale: Locale) => void;
+  /** When set, the button turns blue to show this guest already got the message. */
+  sentAt?: string | null;
+  /** Offers "Mark as not sent" in the menu once sent. */
+  onClearSent?: () => void;
 }) {
+  const sentLabel = sentAt ? `${label} sent ${new Date(sentAt).toLocaleDateString()}` : undefined;
   return (
     <RadixMenu.Root>
       <RadixMenu.Trigger asChild>
-        <Button variant="outline" size="sm" icon={icon ?? <IconWhatsApp width={14} height={14} />}>
+        <Button
+          variant={sentAt ? 'primary' : 'outline'}
+          size="sm"
+          title={sentLabel}
+          aria-label={sentLabel}
+          icon={icon ?? <IconWhatsApp width={14} height={14} />}
+        >
           {label}
         </Button>
       </RadixMenu.Trigger>
@@ -48,6 +61,14 @@ export default function WhatsAppSendButton({
           >
             Send in French
           </RadixMenu.Item>
+          {sentAt && onClearSent && (
+            <RadixMenu.Item
+              onSelect={onClearSent}
+              className="cursor-pointer border-t border-onyx/10 px-3.5 py-2 text-sm text-charcoal/60 outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory"
+            >
+              Mark as not sent
+            </RadixMenu.Item>
+          )}
         </RadixMenu.Content>
       </RadixMenu.Portal>
     </RadixMenu.Root>

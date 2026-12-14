@@ -34,6 +34,7 @@ interface GuestRow {
   inviteCode: string;
   linkOpenedAt: string | null;
   inviteSentAt: string | null;
+  reminderSentAt: string | null;
   presentAt: string | null;
   rsvp: {
     attending: string;
@@ -265,10 +266,25 @@ function InvitedPageInner() {
     load();
   }
 
-  // Reminder for guests who haven't RSVP'd — just opens the pre-filled
-  // wa.me chat; nothing is recorded since there's no "reminder sent" field.
-  function handleReminder(g: GuestRow, locale: Locale) {
+  // Same wa.me flow as handleResend; recording it turns the button blue.
+  async function handleReminder(g: GuestRow, locale: Locale) {
     window.open(buildReminderWaLink(g, locale), '_blank', 'noopener,noreferrer');
+    if (!(await recordReminder(g, true))) toast.error("Opened WhatsApp, but couldn't record the reminder as sent");
+  }
+
+  async function clearReminder(g: GuestRow) {
+    if (!(await recordReminder(g, false))) toast.error("Couldn't mark the reminder as not sent");
+  }
+
+  async function recordReminder(g: GuestRow, sent: boolean): Promise<boolean> {
+    const res = await fetch(`/api/admin/guests/${g.id}/reminder`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sent }),
+    }).catch(() => null);
+    if (!res?.ok) return false;
+    load();
+    return true;
   }
 
   async function setPresent(g: GuestRow, present: boolean) {
@@ -372,6 +388,8 @@ function InvitedPageInner() {
           label="Reminder"
           icon={<IconBell width={14} height={14} />}
           onSend={(locale) => handleReminder(g, locale)}
+          sentAt={g.reminderSentAt}
+          onClearSent={() => clearReminder(g)}
         />
         {!SHOW_PRESENT_BUTTON ? null : g.presentAt ? (
           <button
