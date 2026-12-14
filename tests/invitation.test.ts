@@ -47,15 +47,25 @@ describe('Invitation link', () => {
 });
 
 describe('Reminder message', () => {
-  it('carries the RSVP link, code and the 15 November deadline', () => {
-    const message = buildReminderMessage(guest, 'en');
-    expect(message).toContain('reminder');
-    expect(message).toContain('http://localhost:3000/AbC12xyz/en#rsvp');
-    expect(message).toContain('123456');
-    expect(message).toContain('Sunday 15 November 2026');
-    const messageFr = buildReminderMessage(guest, 'fr');
-    expect(messageFr).toContain('http://localhost:3000/AbC12xyz/fr#rsvp');
-    expect(messageFr).toContain('dimanche 15 novembre 2026');
+  it('carries the date, time, address and personal link', () => {
+    for (const locale of ['en', 'fr'] as const) {
+      const message = buildReminderMessage(guest, locale);
+      expect(message).toContain(locale === 'en' ? '23 December 2026' : '23 décembre 2026');
+      expect(message).toContain('14:00');
+      expect(message).toContain('Suitability Gardens, 236 1st Rd');
+      expect(message).toContain(`http://localhost:3000/AbC12xyz/${locale}`);
+      expect(message).not.toMatch(/15 nov/i);
+    }
+  });
+
+  it('counts down to the wedding day', () => {
+    const on = (day: number, locale: 'en' | 'fr' = 'en') => buildReminderMessage(guest, locale, new Date(2026, 11, day, 23, 0));
+    expect(on(14)).toContain('Only one week left!');
+    expect(on(16, 'fr')).toContain("Plus qu'une semaine !");
+    expect(on(20)).toContain('Only 3 days left!');
+    expect(on(21, 'fr')).toContain('Plus que 2 jours !');
+    expect(on(22)).toContain("It's tomorrow!");
+    expect(on(23)).toContain('Today is the day!');
   });
 
   it('greets by time of day instead of "Dear"', () => {

@@ -73,11 +73,18 @@ const MESSAGE_BUILDERS: Record<
     `Nous vous serions reconnaissants de répondre avant le ${RSVP_DEADLINE_LABEL.fr}. Nous avons hâte de célébrer avec vous !`,
 };
 
-// Same shape as the invitation, but chasing guests who haven't RSVP'd yet.
-const REMINDER_DEADLINE_LABEL: Record<Locale, string> = {
-  en: "Sunday 15 November 2026",
-  fr: "dimanche 15 novembre 2026",
-};
+// "One week left" while that's about right, then the real number of days, so
+// the reminder stays true whichever day it is sent.
+const WEDDING_DAY_UTC = Date.UTC(2026, 11, 23);
+
+function countdown(locale: Locale, now: Date): string {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((WEDDING_DAY_UTC - today) / 86_400_000);
+  if (days > 5) return { en: "Only one week left!", fr: "Plus qu'une semaine !" }[locale];
+  if (days > 1) return { en: `Only ${days} days left!`, fr: `Plus que ${days} jours !` }[locale];
+  if (days === 1) return { en: "It's tomorrow!", fr: "C'est demain !" }[locale];
+  return { en: "Today is the day!", fr: "C'est le grand jour !" }[locale];
+}
 
 // Time-of-day greeting instead of "Dear" — evening from 18:00, by the
 // clock of whoever clicks "Reminder" (the message is built in their browser).
@@ -94,20 +101,26 @@ function reminderGreeting(locale: Locale, now: Date): string {
 
 const REMINDER_BUILDERS: Record<
   Locale,
-  (greeting: string, name: string, link: string, code: string) => string
+  (greeting: string, name: string, link: string, countdown: string) => string
 > = {
-  en: (greeting, name, link, code) =>
+  en: (greeting, name, link, countdown) =>
     `${greeting} ${name}!\n\n` +
-    `This is a kind reminder about the wedding of Beni & Dorah on the ${WEDDING_DATE_LABEL.en} at ${SITE_COPY.ceremony.time}, at ${SITE_COPY.venueName}.\n\n` +
-    `We haven't yet received your confirmation of attendance. As it is essential for our organisation, please confirm now, or at the latest by the end of ${REMINDER_DEADLINE_LABEL.en}, here: ${link}\n\n` +
-    `Or enter your unique code: ${code} on the website ${SITE_URL}\n\n` +
-    `Thank you, we can't wait to celebrate with you!`,
-  fr: (greeting, name, link, code) =>
+    `${countdown} Our big day is almost here, and we can't wait to celebrate it with you!\n\n` +
+    `Date: Wednesday ${WEDDING_DATE_LABEL.en}\n` +
+    `Time: ${SITE_COPY.ceremony.time}\n` +
+    `Venue: ${SITE_COPY.venueName}, ${SITE_COPY.address}\n\n` +
+    `Here is your personal link, with all the details: ${link}\n\n` +
+    `Having you with us will make this day even more special. See you very soon!\n\n` +
+    `With all our love,\nBeni & Dorah`,
+  fr: (greeting, name, link, countdown) =>
     `${greeting} ${name} !\n\n` +
-    `Petit rappel concernant le mariage de Beni & Dorah le ${WEDDING_DATE_LABEL.fr} à ${SITE_COPY.ceremony.time}, à ${SITE_COPY.venueName}.\n\n` +
-    `Nous n'avons pas encore reçu votre confirmation de présence. Celle-ci étant essentielle pour notre organisation, merci de confirmer dès maintenant, ou au plus tard d'ici la fin du ${REMINDER_DEADLINE_LABEL.fr}, ici : ${link}\n\n` +
-    `Ou entrez votre code unique : ${code} en allant sur le site ${SITE_URL}\n\n` +
-    `Merci, nous avons hâte de célébrer avec vous !`,
+    `${countdown} Notre grand jour approche, et nous avons hâte de le célébrer avec vous !\n\n` +
+    `Date : mercredi ${WEDDING_DATE_LABEL.fr}\n` +
+    `Heure : ${SITE_COPY.ceremony.time}\n` +
+    `Lieu : ${SITE_COPY.venueName}, ${SITE_COPY.address}\n\n` +
+    `Voici votre lien personnel, avec tous les détails : ${link}\n\n` +
+    `Votre présence rendra cette journée encore plus belle. À très bientôt !\n\n` +
+    `Avec tout notre amour,\nBeni & Dorah`,
 };
 
 /**
@@ -139,14 +152,11 @@ export function buildReminderMessage(
   locale: Locale,
   now: Date = new Date(),
 ): string {
-  // #rsvp lands them straight on the form (see RSVPForm's hash handling)
-  // rather than at the top of the page like the invitation does.
-  const link = `${buildInvitationUrl(guest.userHashCode, locale)}#rsvp`;
   return REMINDER_BUILDERS[locale](
     reminderGreeting(locale, now),
     greetingName(guest),
-    link,
-    guest.inviteCode,
+    buildInvitationUrl(guest.userHashCode, locale),
+    countdown(locale, now),
   );
 }
 
