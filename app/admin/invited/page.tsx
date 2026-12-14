@@ -11,7 +11,7 @@ import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient
 import type { Locale } from '@/lib/i18n';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
-import SendSmsDialog from '@/components/admin/SendSmsDialog';
+import BulkMessageDialog from '@/components/admin/BulkMessageDialog';
 import WhatsAppSendButton from '@/components/admin/ui/WhatsAppSendButton';
 import { useConfirm } from '@/components/admin/ui/ConfirmDialog';
 import { Table, Thead, Tbody, Tr, Th, Td } from '@/components/admin/ui/Table';
@@ -397,8 +397,9 @@ function InvitedPageInner() {
       <PageHeader
         title="Invited & RSVP Tracking"
         action={
-          <div className="flex items-center gap-2">
-            <SendSmsDialog guests={guests ?? []} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BulkMessageDialog channel="sms" guests={guests ?? []} />
+            <BulkMessageDialog channel="whatsapp" guests={guests ?? []} />
             <RadixMenu.Root>
               <RadixMenu.Trigger asChild>
                 <Button variant="outline" size="sm" icon={<IconDownload width={14} height={14} />} disabled={!filtered.length}>

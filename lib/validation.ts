@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { fitsOneSms } from './sms';
+import { WHATSAPP_MAX_LENGTH } from './whatsappBulk';
 
 export const rsvpSchema = z.object({
   attending: z.enum(['yes', 'no', 'one_only', 'none']),
@@ -23,13 +24,19 @@ export const guestInputSchema = z.object({
   tableId: z.string().uuid(),
 });
 
+const bulkRecipients = {
+  allAttending: z.boolean(),
+  guestIds: z.array(z.string().uuid()).max(1000).default([]),
+};
+const hasRecipients = (v: { allAttending: boolean; guestIds: string[] }) => v.allAttending || v.guestIds.length > 0;
+
 export const bulkSmsSchema = z
-  .object({
-    message: z.string().trim().min(1).refine(fitsOneSms),
-    allAttending: z.boolean(),
-    guestIds: z.array(z.string().uuid()).max(1000).default([]),
-  })
-  .refine((v) => v.allAttending || v.guestIds.length > 0);
+  .object({ message: z.string().trim().min(1).refine(fitsOneSms), ...bulkRecipients })
+  .refine(hasRecipients);
+
+export const bulkWhatsAppSchema = z
+  .object({ message: z.string().trim().min(1).max(WHATSAPP_MAX_LENGTH), ...bulkRecipients })
+  .refine(hasRecipients);
 
 export const tableInputSchema = z.object({
   tableNumber: z.number().int().positive(),

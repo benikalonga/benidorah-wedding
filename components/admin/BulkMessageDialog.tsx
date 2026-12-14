@@ -1,18 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import Button from './ui/Button';
 import Dialog from './ui/Dialog';
 import Badge from './ui/Badge';
 import { useConfirm } from './ui/ConfirmDialog';
 import { Field, Input, Textarea } from './ui/form';
-import { IconMessage } from './ui/icons';
+import { IconMessage, IconWhatsApp } from './ui/icons';
 import { guestDisplayName, rsvpStatusLabel } from '@/lib/guestExport';
 import { isAttending } from '@/lib/tableExport';
-import { defaultWeddingSms, fitsOneSms, normalizeSmsPhone, plainPunctuation, smsLength } from '@/lib/sms';
+import { defaultWeddingSms, normalizeSmsPhone, plainPunctuation, smsLength } from '@/lib/sms';
+import { defaultWeddingWhatsApp, WHATSAPP_MAX_LENGTH } from '@/lib/whatsappBulk';
 
-export interface SmsGuest {
+export interface MessageGuest {
   id: string;
   fullName: string;
   partnerName: string | null;
@@ -30,11 +31,126 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 const showError = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
-/** "Send SMS" button + popup on the Invited/RSVPs page: one text to all attending guests, or to a picked list. */
-export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
+const CHANNELS = {
+  sms: {
+    name: 'SMS',
+    endpoint: '/api/admin/sms',
+    icon: IconMessage,
+    description: 'One text message to many guests at once.',
+    defaultText: defaultWeddingSms,
+    cleanInput: plainPunctuation,
+    length: smsLength,
+    rows: 5,
+  },
+  whatsapp: {
+    name: 'WhatsApp',
+    endpoint: '/api/admin/whatsapp',
+    icon: IconWhatsApp,
+    description: 'One WhatsApp message to many guests at once.',
+    defaultText: defaultWeddingWhatsApp,
+    cleanInput: (text: string) => text,
+    length: (text: string) => ({ used: text.length, limit: WHATSAPP_MAX_LENGTH }),
+    rows: 9,
+  },
+};
+
+/** The WhatsApp number messages go out from: asked for once, then shown with a Change button. */
+function WhatsAppSender({
+  number,
+  disabled,
+  onSaved,
+}: {
+  number: string | null;
+  disabled: boolean;
+  onSaved: (number: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function save() {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const res = await fetch('/api/admin/whatsapp/sender', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not save the number');
+        return;
+      }
+      onSaved(data.number);
+      setEditing(false);
+      toast.success('WhatsApp number saved');
+    } catch {
+      setError('Could not save the number, please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (number && !editing) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-onyx/10 px-4 py-2.5 text-sm">
+        <span className="text-charcoal/60">
+          Sending from <span className="font-medium text-onyx">{number}</span>
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          onClick={() => {
+            setValue(number);
+            setError(undefined);
+            setEditing(true);
+          }}
+        >
+          Change
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="rounded-xl border border-champagne-gold/50 bg-champagne-gold/10 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <Field
+        label="Your WhatsApp number"
+        hint="Must be the WhatsApp Business number registered on your Africa's Talking account. Saved for next time."
+        error={error}
+      >
+        <Input type="tel" autoComplete="tel" placeholder="+27821234567" value={value} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+      <div className="mt-3 flex gap-2">
+        <Button variant="gold" size="sm" type="submit" loading={saving} disabled={!value.trim()}>
+          Save number
+        </Button>
+        {number && (
+          <Button variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** "Send SMS" / "Send WhatsApp" button + popup on the Invited/RSVPs page: one message to all attending guests, or to a picked list. */
+export default function BulkMessageDialog({ channel, guests }: { channel: keyof typeof CHANNELS; guests: MessageGuest[] }) {
+  const { name, endpoint, icon: Icon, description, defaultText, cleanInput, length, rows } = CHANNELS[channel];
+  const isWhatsApp = channel === 'whatsapp';
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState(defaultWeddingSms);
+  const [message, setMessage] = useState(defaultText);
   const [allAttending, setAllAttending] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listOpen, setListOpen] = useState(false);
@@ -42,6 +158,16 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<SendReport | null>(null);
+  // undefined while loading, null when none is saved yet.
+  const [sender, setSender] = useState<string | null>();
+
+  useEffect(() => {
+    if (!isWhatsApp || !open) return;
+    fetch('/api/admin/whatsapp/sender')
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => setSender(data.number))
+      .catch(() => setError('Could not load your saved WhatsApp number. Close this and try again.'));
+  }, [isWhatsApp, open]);
 
   const sorted = useMemo(() => [...guests].sort((a, b) => a.fullName.localeCompare(b.fullName)), [guests]);
   const visible = sorted.filter((g) => guestDisplayName(g).toLowerCase().includes(search.trim().toLowerCase()));
@@ -49,8 +175,9 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
   const recipients = allAttending ? sorted.filter(isAttending) : sorted.filter((g) => selected.has(g.id));
   const phones = new Set(recipients.map((g) => normalizeSmsPhone(g.phoneNumber)).filter(Boolean));
   const unreachable = recipients.filter((g) => !normalizeSmsPhone(g.phoneNumber));
-  const { used, limit } = smsLength(message.trim());
-  const tooLong = !fitsOneSms(message.trim());
+  const { used, limit } = length(message.trim());
+  const tooLong = used > limit;
+  const limitNote = !isWhatsApp && limit < 160 ? ' An emoji or special accent lowers the limit to 70.' : '';
 
   function toggle(id: string) {
     const next = new Set(selected);
@@ -69,8 +196,10 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
 
   async function handleSend() {
     const ok = await confirm({
-      title: `Send SMS to ${plural(phones.size, 'number', 'numbers')}?`,
-      description: `This sends ${phones.size} SMS from your Africa's Talking balance and can't be undone.`,
+      title: `Send ${name} to ${plural(phones.size, 'number', 'numbers')}?`,
+      description: isWhatsApp
+        ? `One WhatsApp message each, from ${sender}, charged to your Africa's Talking balance. This can't be undone.`
+        : `This sends ${phones.size} SMS from your Africa's Talking balance and can't be undone.`,
       confirmLabel: 'Send now',
     });
     if (!ok) return;
@@ -78,19 +207,19 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/sms', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message, allAttending, guestIds: allAttending ? [] : [...selected] }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not send the SMS');
+        setError(data.error || `Could not send the ${name}`);
         return;
       }
       setReport(data);
       setSelected(new Set());
-      if (data.sent) toast.success(`SMS sent to ${plural(data.sent, 'number', 'numbers')}`);
+      if (data.sent) toast.success(`${name} sent to ${plural(data.sent, 'number', 'numbers')}`);
     } catch {
       setError("Connection lost. Some messages may have gone out: check your Africa's Talking dashboard before trying again.");
     } finally {
@@ -103,18 +232,18 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
       <Button
         variant="outline"
         size="sm"
-        icon={<IconMessage width={14} height={14} />}
+        icon={<Icon width={14} height={14} />}
         disabled={!guests.length}
         onClick={() => handleOpenChange(true)}
       >
-        Send SMS
+        Send {name}
       </Button>
 
       <Dialog
         open={open}
         onOpenChange={handleOpenChange}
-        title="Send SMS"
-        description="One text message to many guests at once."
+        title={`Send ${name}`}
+        description={description}
         footer={
           report ? (
             <Button variant="primary" onClick={() => handleOpenChange(false)}>
@@ -125,7 +254,7 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
               <Button variant="ghost" disabled={sending} onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" loading={sending} disabled={!phones.size || !message.trim() || tooLong} onClick={handleSend}>
+              <Button variant="primary" loading={sending} disabled={!phones.size || !message.trim() || tooLong || (isWhatsApp && !sender)} onClick={handleSend}>
                 Send
               </Button>
             </>
@@ -159,20 +288,21 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
+            {isWhatsApp && sender !== undefined && <WhatsAppSender number={sender} disabled={sending} onSaved={setSender} />}
             <Field
               label="Message"
-              hint={`${used}/${limit} characters, 1 SMS per person.${limit < 160 ? ' An emoji or special accent lowers the limit to 70.' : ''}`}
+              hint={`${used}/${limit} characters${isWhatsApp ? '' : ', 1 SMS per person'}.${limitNote}`}
               error={
                 tooLong
-                  ? `${used}/${limit} characters: too long for one SMS, remove ${used - limit}.${limit < 160 ? ' An emoji or special accent lowers the limit to 70.' : ''}`
+                  ? `${used}/${limit} characters: too long for one ${isWhatsApp ? 'message' : 'SMS'}, remove ${used - limit}.${limitNote}`
                   : undefined
               }
             >
               <Textarea
-                rows={5}
+                rows={rows}
                 value={message}
                 disabled={sending}
-                onChange={(e) => setMessage(plainPunctuation(e.target.value))}
+                onChange={(e) => setMessage(cleanInput(e.target.value))}
               />
             </Field>
 
@@ -277,6 +407,12 @@ export default function SendSmsDialog({ guests }: { guests: SmsGuest[] }) {
                 </p>
               )}
             </div>
+            {isWhatsApp && (
+              <p className="rounded-xl bg-ivory px-4 py-3 text-xs text-charcoal/70">
+                WhatsApp only delivers this to guests who wrote to your number in the last 24 hours. It blocks it for everyone
+                else unless the message is a template approved by WhatsApp.
+              </p>
+            )}
             {error && (
               // Below the fold on phones, so bring it into view when it appears.
               <p ref={showError} role="alert" className="text-sm text-red-600">
