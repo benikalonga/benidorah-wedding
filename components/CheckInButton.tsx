@@ -19,8 +19,20 @@ function getPosition(): Promise<GeolocationPosition> {
   );
 }
 
-/** "I am PRESENT" in the hero of a guest's personal link — checks them in when they are near the venue. */
-export default function CheckInButton({ guestId, initialPresent }: { guestId: string; initialPresent: boolean }) {
+/**
+ * "I am PRESENT" — checks a guest in when they are near the venue. In the
+ * hero of their personal link, and on the QR page (/share), where there is no
+ * `guestId` because the server knows them from their session.
+ */
+export default function CheckInButton({
+  guestId,
+  initialPresent,
+  onPresent,
+}: {
+  guestId?: string;
+  initialPresent: boolean;
+  onPresent?: () => void;
+}) {
   const { t, locale } = useLocale();
   const { logAction } = useActivityLog();
   const [present, setPresent] = useState(initialPresent);
@@ -58,6 +70,7 @@ export default function CheckInButton({ guestId, initialPresent }: { guestId: st
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setPresent(true);
+        onPresent?.();
         logAction('check_in_success');
       } else if (data.error === 'too_far') {
         fail('tooFar', { distanceKm: data.distanceKm, rough: accuracy > ROUGH_LOCATION_METERS });

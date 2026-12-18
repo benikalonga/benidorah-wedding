@@ -4,28 +4,27 @@ import { storeGuestUpload } from '@/lib/media';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { sanitizeText } from '@/lib/validation';
 import { broadcast } from '@/lib/realtime';
+import { getShareGuest } from '@/lib/shareSession';
+import { getSharedMoments, toPublicMoment } from '@/lib/moments';
+import { guestDisplayName } from '@/lib/guestExport';
 
 export async function GET(req: NextRequest) {
-  const page = Number(req.nextUrl.searchParams.get('page') || '1');
+  const page = Math.max(1, Math.floor(Number(req.nextUrl.searchParams.get('page'))) || 1);
   const pageSize = 24;
-  const moments = await prisma.moment.findMany({
-    where: { visible: true },
-    orderBy: { createdAt: 'desc' },
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-  });
-  return NextResponse.json({ moments });
+  return NextResponse.json({ moments: await getSharedMoments({ skip: (page - 1) * pageSize, take: pageSize }) });
 }
 
 export async function POST(req: NextRequest) {
-  const { allowed } = rateLimit(`moments:${clientIp(req)}`, 5, 60_000);
+  // High, because every guest at the venue may be on the same Wi-Fi; the
+  // per-guest limit below is the one that stops flooding.
+  const { allowed } = rateLimit(`moments:${clientIp(req)}`, 300, 60_000);
   if (!allowed) {
     return NextResponse.json({ error: 'Too many uploads — please wait a moment.' }, { status: 429 });
   }
 
   const formData = await req.formData().catch(() => null);
   const file = formData?.get('file');
-  const uploaderNameRaw = String(formData?.get('uploaderName') || 'A guest');
+  const uploaderNameRaw = String(formData?.get('uploaderName') || '');
   const userHashCode = String(formData?.get('userHashCode') || '');
 
   // Sharing a moment is an invited-guest privilege — the userHashCode is
@@ -34,25 +33,24 @@ export async function POST(req: NextRequest) {
   // page, so only someone who actually opened their own invite link can
   // produce a valid one. Anonymous requests (no/garbage hash) never
   // reach storeGuestUpload at all.
-  if (!userHashCode) {
-    return NextResponse.json(
-      { error: 'Only invited guests can share a moment — open your personal invite link to upload.' },
-      { status: 401 }
-    );
-  }
-  const guest = await prisma.guest.findUnique({ where: { userHashCode } });
+  // The QR-code page (/share) has no hash: there the guest comes from its
+  // session cookie, and must have checked in first.
+  const guest = userHashCode ? await prisma.guest.findUnique({ where: { userHashCode } }) : await getShareGuest();
   if (!guest) {
     return NextResponse.json(
       { error: 'Only invited guests can share a moment — open your personal invite link to upload.' },
       { status: 401 }
     );
   }
+  if (!userHashCode && !guest.presentAt) {
+    return NextResponse.json({ error: 'Please confirm you are present first.' }, { status: 403 });
+  }
 
   // A second, per-guest limit on top of the per-IP one above — several
   // guests can legitimately share one IP (same venue Wi-Fi), but one
   // guest hash shouldn't be able to flood the feed just because the IP
   // limit resets across different guests.
-  const { allowed: guestAllowed } = rateLimit(`moments:guest:${guest.id}`, 10, 60_000);
+  const { allowed: guestAllowed } = rateLimit(`moments:guest:${guest.id}`, 40, 60_000);
   if (!guestAllowed) {
     return NextResponse.json({ error: 'Too many uploads — please wait a moment.' }, { status: 429 });
   }
@@ -68,15 +66,17 @@ export async function POST(req: NextRequest) {
     const moment = await prisma.moment.create({
       data: {
         guestId: guest.id,
-        uploaderName: sanitizeText(uploaderNameRaw).slice(0, 100) || guest.fullName || 'A guest',
+        uploaderName: sanitizeText(uploaderNameRaw).slice(0, 100) || guestDisplayName(guest),
         mediaUrl: stored.url,
+        thumbnailUrl: stored.thumbnailUrl,
         mediaType: stored.mediaType,
         visible: true,
       },
     });
 
-    broadcast({ type: 'moment:new', moment });
-    return NextResponse.json({ ok: true, moment });
+    const shared = toPublicMoment(moment, guest);
+    broadcast({ type: 'moment:new', moment: shared });
+    return NextResponse.json({ ok: true, moment: shared });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });
   }

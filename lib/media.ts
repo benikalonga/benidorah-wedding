@@ -17,6 +17,7 @@ const ALLOWED_VIDEO_MIME = new Set(['video/mp4', 'video/quicktime', 'video/webm'
 export interface StoredMedia {
   url: string; // public URL path, e.g. /uploads/moments/2026-12-23/xxxx.jpg
   mediaType: 'image' | 'video';
+  thumbnailUrl: string | null; // small square version for grids, images only
 }
 
 /**
@@ -59,6 +60,8 @@ export async function storeGuestUpload(buffer: Buffer, originalName: string): Pr
     // Re-encoding through sharp strips EXIF (including GPS) by default.
     const processed = await sharp(sourceBuffer).rotate().resize({ width: 2400, withoutEnlargement: true }).toBuffer();
     await writeFile(destPath, processed);
+    const thumbnail = await sharp(processed).resize({ width: 480, height: 480, fit: 'cover' }).jpeg({ quality: 75 }).toBuffer();
+    await writeFile(path.join(dir, `${filename}.thumb.jpg`), thumbnail);
   } else {
     // Video thumbnailing/transcoding via ffmpeg is out of scope for this
     // pass (no ffmpeg binary assumed on the base image) — stored as-is.
@@ -68,5 +71,6 @@ export async function storeGuestUpload(buffer: Buffer, originalName: string): Pr
   return {
     url: `/uploads/moments/${datePart}/${filename}`,
     mediaType: isImage ? 'image' : 'video',
+    thumbnailUrl: isImage ? `/uploads/moments/${datePart}/${filename}.thumb.jpg` : null,
   };
 }

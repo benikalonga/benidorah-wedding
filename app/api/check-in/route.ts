@@ -2,17 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { checkInSchema } from '@/lib/validation';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
+import { getShareGuest } from '@/lib/shareSession';
 import { checkInWindow, distanceToVenueKm, isAtVenue } from '@/lib/checkIn';
 
 /**
- * A guest marking themselves present from their personal link. Their
- * position is only used to measure the distance — it is never stored.
+ * A guest marking themselves present, from their personal link (`guestId`)
+ * or the QR-code page (its session cookie). Their position is only used to
+ * measure the distance — it is never stored.
  * `error` is a code, turned into a translated message by CheckInButton.
  */
 export async function POST(req: NextRequest) {
   const parsed = checkInSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid' }, { status: 400 });
-  const { guestId, latitude, longitude } = parsed.data;
+  const { latitude, longitude } = parsed.data;
+  const guestId = parsed.data.guestId ?? (await getShareGuest())?.id;
+  if (!guestId) return NextResponse.json({ error: 'invalid' }, { status: 401 });
 
   // Per guest, with a high ceiling per IP: at the venue everyone can share one connection.
   if (!rateLimit(`check-in:${guestId}`, 10, 60_000).allowed || !rateLimit(`check-in-ip:${clientIp(req)}`, 200, 60_000).allowed) {

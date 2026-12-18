@@ -11,7 +11,7 @@ export const rsvpSchema = z.object({
 });
 
 export const checkInSchema = z.object({
-  guestId: z.string().uuid(),
+  guestId: z.string().uuid().optional(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });
