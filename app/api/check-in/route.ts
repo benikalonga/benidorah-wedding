@@ -3,7 +3,8 @@ import { prisma } from '@/lib/db';
 import { checkInSchema } from '@/lib/validation';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { getShareGuest } from '@/lib/shareSession';
-import { checkInWindow, distanceToVenueKm, isAtVenue } from '@/lib/checkIn';
+import { distanceToVenueKm, isAtVenue } from '@/lib/checkIn';
+import { getCheckInSettings } from '@/lib/checkInSettings';
 
 /**
  * A guest marking themselves present, from their personal link (`guestId`)
@@ -14,7 +15,7 @@ import { checkInWindow, distanceToVenueKm, isAtVenue } from '@/lib/checkIn';
 export async function POST(req: NextRequest) {
   const parsed = checkInSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid' }, { status: 400 });
-  const { latitude, longitude } = parsed.data;
+  const { position } = parsed.data;
   const guestId = parsed.data.guestId ?? (await getShareGuest())?.id;
   if (!guestId) return NextResponse.json({ error: 'invalid' }, { status: 401 });
 
@@ -27,12 +28,15 @@ export async function POST(req: NextRequest) {
   if (!guest) return NextResponse.json({ error: 'invalid' }, { status: 404 });
   if (guest.presentAt) return NextResponse.json({ ok: true });
 
-  const window = checkInWindow();
+  const { window, requireVenue } = await getCheckInSettings();
   if (window !== 'open') return NextResponse.json({ error: window }, { status: 403 });
 
-  const distanceKm = distanceToVenueKm({ latitude, longitude });
-  if (!isAtVenue(distanceKm)) {
-    return NextResponse.json({ error: 'too_far', distanceKm: Math.round(distanceKm * 10) / 10 }, { status: 403 });
+  if (requireVenue) {
+    if (!position) return NextResponse.json({ error: 'location_needed' }, { status: 403 });
+    const distanceKm = distanceToVenueKm(position);
+    if (!isAtVenue(distanceKm)) {
+      return NextResponse.json({ error: 'too_far', distanceKm: Math.round(distanceKm * 10) / 10 }, { status: 403 });
+    }
   }
 
   await prisma.guest.update({ where: { id: guestId }, data: { presentAt: new Date() } });

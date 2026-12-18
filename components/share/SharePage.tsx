@@ -5,6 +5,8 @@ import LocaleToggle from '../LocaleToggle';
 import CheckInButton from '../CheckInButton';
 import { useLocale } from '../LocaleProvider';
 import { useActivityLog } from '../ActivityLogProvider';
+import type { CheckInWindow } from '@/lib/checkIn';
+import { dateLocaleTag } from '@/lib/i18n';
 import type { SharedMoment } from '@/lib/momentGroups';
 import FindInvitation from './FindInvitation';
 import MomentsBoard from './MomentsBoard';
@@ -15,9 +17,21 @@ export interface ShareGuest {
   present: boolean;
 }
 
-/** Three steps, decided by the server: who are you → are you here → share. */
-export default function SharePage({ guest, moments }: { guest: ShareGuest | null; moments: SharedMoment[] }) {
-  const { t } = useLocale();
+/** Once the admin's opening date has passed, three steps: who are you → are you here → share. */
+export default function SharePage({
+  window,
+  opensAt,
+  requireVenue,
+  guest,
+  moments,
+}: {
+  window: CheckInWindow;
+  opensAt: string;
+  requireVenue: boolean;
+  guest: ShareGuest | null;
+  moments: SharedMoment[];
+}) {
+  const { t, locale } = useLocale();
   const { logAction } = useActivityLog();
   const router = useRouter();
 
@@ -50,12 +64,25 @@ export default function SharePage({ guest, moments }: { guest: ShareGuest | null
           )}
         </div>
 
-        {!guest ? (
+        {window === 'early' ? (
+          <p className="hairline-gold mx-auto mt-10 max-w-md p-8 text-center text-sm text-charcoal/70">
+            {t('share.opensOn').replace(
+              '{date}',
+              new Date(opensAt).toLocaleString(dateLocaleTag(locale), {
+                dateStyle: 'long',
+                timeStyle: 'short',
+                timeZone: 'Africa/Johannesburg',
+              }),
+            )}
+          </p>
+        ) : !guest ? (
           <FindInvitation onFound={() => router.refresh()} />
         ) : !guest.present ? (
           <div className="hairline-gold mx-auto mt-10 flex max-w-md flex-col items-center gap-6 p-8 text-center">
-            <p className="text-sm text-charcoal/70">{t('share.checkInFirst')}</p>
-            <CheckInButton initialPresent={false} onPresent={() => router.refresh()} />
+            <p className="text-sm text-charcoal/70">{t(window === 'over' ? 'checkIn.over' : 'share.checkInFirst')}</p>
+            {window === 'open' && (
+              <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={() => router.refresh()} />
+            )}
           </div>
         ) : (
           <MomentsBoard key={guest.groupKey} ownKey={guest.groupKey} initialMoments={moments} />

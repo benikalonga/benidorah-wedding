@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
 import Card from '@/components/admin/ui/Card';
+import CheckInSettingsCard from '@/components/admin/CheckInSettingsCard';
 import { Field, PasswordInput } from '@/components/admin/ui/form';
 
 function SettingsForm() {
@@ -81,7 +82,7 @@ function SettingsForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Account Settings" />
+      <PageHeader title="Settings" />
 
       {forced && (
         <div className="max-w-sm rounded-xl bg-champagne-gold/15 p-4 text-sm text-onyx">
@@ -89,7 +90,10 @@ function SettingsForm() {
         </div>
       )}
 
-      <Card className="max-w-sm">
+      {!forced && <CheckInSettingsCard />}
+
+      <Card className="max-w-xl">
+        <h2 className="mb-4 text-base font-semibold text-onyx">Change your password</h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
           <Field label="Current password" required error={fieldErrors.current}>
             <PasswordInput

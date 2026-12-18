@@ -23,6 +23,7 @@ import {
   getVisibleTickets,
   getVisibleMoments,
 } from '@/lib/content';
+import { getCheckInSettings } from '@/lib/checkInSettings';
 import type { Locale } from '@/lib/i18n';
 import type { Guest, Rsvp } from '@prisma/client';
 
@@ -33,11 +34,12 @@ export default async function WeddingPage({
   guest: (Guest & { rsvp: Rsvp | null }) | null;
   initialLocale?: Locale;
 }) {
-  const [history, gallery, tickets, moments] = await Promise.all([
+  const [history, gallery, tickets, moments, checkIn] = await Promise.all([
     getHistoryItems(),
     getGalleryItems(),
     getVisibleTickets(),
     getVisibleMoments(),
+    getCheckInSettings(),
   ]);
 
   const rsvpGuest = guest
@@ -67,7 +69,12 @@ export default async function WeddingPage({
         <Hero
           coupleNames={SITE_COPY.coupleNames}
           posterSrc="/images/couple/hero-poster.jpg"
-          checkIn={guest && <CheckInButton guestId={guest.id} initialPresent={!!guest.presentAt} />}
+          checkIn={
+            guest &&
+            checkIn.window === 'open' && (
+              <CheckInButton guestId={guest.id} initialPresent={!!guest.presentAt} requireVenue={checkIn.requireVenue} />
+            )
+          }
         />
         <History
           items={history.map((h) => ({

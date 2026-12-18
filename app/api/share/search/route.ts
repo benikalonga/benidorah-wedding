@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { createShareToken } from '@/lib/shareSession';
 import { MAX_NAME_RESULTS, searchGuestsByName } from '@/lib/guestSearch';
+import { getCheckInSettings } from '@/lib/checkInSettings';
 import { guestDisplayName } from '@/lib/guestExport';
 
 /** Finds invitations by name for the QR page. Returns names and one-time tokens only, never ids or codes. */
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
   if (!rateLimit(`share-search:${clientIp(req)}`, 60, 60_000).allowed) {
     return NextResponse.json({ error: 'busy' }, { status: 429 });
   }
+  if ((await getCheckInSettings()).window === 'early') return NextResponse.json({ error: 'early' }, { status: 403 });
   const json = await req.json().catch(() => null);
   const name = typeof json?.name === 'string' ? json.name.slice(0, 100) : '';
 

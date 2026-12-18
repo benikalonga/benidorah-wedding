@@ -77,7 +77,7 @@ const en = {
     button: "I am PRESENT",
     checking: "Checking your location…",
     done: "You are checked in. Welcome!",
-    early: "Check-in opens on the wedding day, 23 December 2026. See you there!",
+    early: "Check-in isn't open yet. Please come back a little later.",
     over: "Check-in is now closed. Thank you for celebrating with us!",
     tooFar: "You are about {distance} km from the venue. Please try again once you arrive.",
     rough: "Already here? Turn on precise location for your browser, then try again.",
@@ -194,6 +194,7 @@ const en = {
     uploadedByAlt: "Uploaded by {name}",
   },
   share: {
+    opensOn: "This page opens on {date}. See you there!",
     hello: "Welcome, {name}.",
     notYou: "Not you?",
     findLabel: "Enter your unique code, or search your name as it appears on your invitation.",
@@ -294,7 +295,7 @@ const fr: typeof en = {
     button: "Je suis PRÉSENT(E)",
     checking: "Vérification de votre position…",
     done: "Votre présence est enregistrée. Bienvenue !",
-    early: "L'enregistrement ouvre le jour du mariage, le 23 décembre 2026. À très bientôt !",
+    early: "L'enregistrement n'est pas encore ouvert. Revenez un peu plus tard.",
     over: "L'enregistrement est terminé. Merci d'avoir célébré avec nous !",
     tooFar: "Vous êtes à environ {distance} km du lieu. Veuillez réessayer une fois sur place.",
     rough: "Déjà sur place ? Activez la position exacte pour votre navigateur, puis réessayez.",
@@ -414,6 +415,7 @@ const fr: typeof en = {
     uploadedByAlt: "Publié par {name}",
   },
   share: {
+    opensOn: "Cette page ouvre le {date}. À très bientôt !",
     hello: "Bienvenue, {name}.",
     notYou: "Ce n'est pas vous ?",
     findLabel: "Entrez votre code unique, ou cherchez votre nom tel qu'il figure sur votre invitation.",

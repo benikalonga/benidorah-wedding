@@ -1,0 +1,134 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import Button from './ui/Button';
+import Card from './ui/Card';
+import Skeleton from './ui/Skeleton';
+import { CHECK_IN_RADIUS_KM, CLOSES_AT, DEFAULT_OPENS_AT, fromVenueTime, toVenueTime, type CheckInWindow } from '@/lib/checkIn';
+
+const STATUS: Record<CheckInWindow, string> = {
+  early: 'Not open yet: guests do not see it.',
+  open: 'Open now: guests can check in and share.',
+  over: 'Check-in is closed.',
+};
+
+/** When guests see "I am PRESENT" and the Share a Moment page, and whether they must be at the venue. */
+export default function CheckInSettingsCard() {
+  // Edited as South African wall-clock time, wherever the admin's computer is.
+  const [opensAt, setOpensAt] = useState('');
+  const [requireVenue, setRequireVenue] = useState(true);
+  const [status, setStatus] = useState<CheckInWindow | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  function show(data: { opensAt: string; requireVenue: boolean; window: CheckInWindow }) {
+    setOpensAt(toVenueTime(data.opensAt));
+    setRequireVenue(data.requireVenue);
+    setStatus(data.window);
+  }
+
+  useEffect(() => {
+    fetch('/api/admin/settings/check-in')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(show)
+      .catch(() => setFailed(true));
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/check-in', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ opensAt: opensAt ? fromVenueTime(opensAt) : null, requireVenue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || 'Could not save');
+        return;
+      }
+      show(data);
+      toast.success('Saved');
+    } catch {
+      toast.error('Network error. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className="max-w-xl">
+      <h2 className="text-base font-semibold text-onyx">Check-in and Share a Moment</h2>
+      <p className="mt-1 text-sm text-charcoal/70">
+        Choose when guests see the &quot;I am PRESENT&quot; button on their invitation and can use the page behind the QR code.
+      </p>
+
+      {failed ? (
+        <p className="mt-4 text-sm text-red-600">Could not load these settings. Please reload the page.</p>
+      ) : !status ? (
+        <Skeleton className="mt-4 h-40 w-full" />
+      ) : (
+        <form onSubmit={handleSave} className="mt-5 flex flex-col gap-5">
+          <p className={`rounded-xl px-4 py-3 text-sm ${status === 'open' ? 'bg-green-50 text-green-800' : 'bg-onyx/[0.04] text-onyx'}`}>
+            {STATUS[status]}
+          </p>
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-onyx">
+            Visible from
+            <input
+              type="datetime-local"
+              required
+              value={opensAt}
+              max={toVenueTime(CLOSES_AT)}
+              onChange={(e) => setOpensAt(e.target.value)}
+              className="w-full max-w-xs rounded-xl border border-onyx/15 bg-white px-3 py-2.5 text-base font-normal text-onyx sm:text-sm"
+            />
+            <span className="text-xs font-normal text-charcoal/70">South African time. Check-in closes on 24 December 2026 at 06:00.</span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-onyx">
+            <input
+              type="checkbox"
+              checked={requireVenue}
+              onChange={(e) => setRequireVenue(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-champagne-gold"
+            />
+            <span>
+              <span className="font-medium">Guests must be within {CHECK_IN_RADIUS_KM} km of the venue</span>
+              <span className="mt-0.5 block text-xs text-charcoal/70">
+                Untick it to test from home. Guests can then check in from anywhere, without sharing their location.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="primary" type="submit" loading={saving}>
+              Save
+            </Button>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => {
+                setOpensAt(toVenueTime(DEFAULT_OPENS_AT));
+                setRequireVenue(true);
+              }}
+            >
+              Use wedding day settings
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-onyx/10 pt-4 text-sm">
+        <a href="/share/qr" target="_blank" className="text-onyx underline underline-offset-4">
+          QR code to print
+        </a>
+        <a href="/share" target="_blank" className="text-onyx underline underline-offset-4">
+          Share a Moment page
+        </a>
+      </div>
+    </Card>
+  );
+}

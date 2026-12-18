@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
-import { checkInWindow } from '@/lib/checkIn';
 import { dateLocaleTag } from '@/lib/i18n';
 
 // Beyond this the phone is only sharing a rough area ("Precise Location" off).
@@ -27,10 +26,13 @@ function getPosition(): Promise<GeolocationPosition> {
 export default function CheckInButton({
   guestId,
   initialPresent,
+  requireVenue,
   onPresent,
 }: {
   guestId?: string;
   initialPresent: boolean;
+  /** False when the admin lets guests check in from anywhere: no location is asked for. */
+  requireVenue: boolean;
   onPresent?: () => void;
 }) {
   const { t, locale } = useLocale();
@@ -45,35 +47,35 @@ export default function CheckInButton({
     logAction('check_in_failed', { reason: key, ...extra });
   }
 
-  async function handleCheckIn() {
+  async function handleCheckIn(withLocation: boolean) {
     setProblem(null);
-    // Don't ask for someone's location when they can't check in anyway.
-    const window = checkInWindow();
-    if (window !== 'open') return fail(window);
-    if (!('geolocation' in navigator)) return fail('unavailable');
+    if (withLocation && !('geolocation' in navigator)) return fail('unavailable');
 
     setChecking(true);
     try {
-      let position: GeolocationPosition;
+      let coords: GeolocationCoordinates | undefined;
       try {
-        position = await getPosition();
+        if (withLocation) coords = (await getPosition()).coords;
       } catch (err) {
         return fail((err as GeolocationPositionError).code === 1 ? 'denied' : 'unavailable');
       }
 
-      const { latitude, longitude, accuracy } = position.coords;
+      const position = coords && { latitude: coords.latitude, longitude: coords.longitude };
       const res = await fetch('/api/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestId, latitude, longitude }),
+        body: JSON.stringify({ guestId, position }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setPresent(true);
         onPresent?.();
         logAction('check_in_success');
+      } else if (data.error === 'location_needed' && !withLocation) {
+        // The admin turned the rule back on after this page was opened.
+        await handleCheckIn(true);
       } else if (data.error === 'too_far') {
-        fail('tooFar', { distanceKm: data.distanceKm, rough: accuracy > ROUGH_LOCATION_METERS });
+        fail('tooFar', { distanceKm: data.distanceKm, rough: (coords?.accuracy ?? 0) > ROUGH_LOCATION_METERS });
       } else {
         fail(data.error === 'early' || data.error === 'over' ? data.error : 'error');
       }
@@ -104,7 +106,7 @@ export default function CheckInButton({
     <div className="flex flex-col items-center gap-3">
       <button
         type="button"
-        onClick={handleCheckIn}
+        onClick={() => handleCheckIn(requireVenue)}
         disabled={checking}
         className="btn-gold pointer-events-auto flex items-center gap-2 px-8 py-4 text-sm tracking-widest disabled:opacity-60"
       >

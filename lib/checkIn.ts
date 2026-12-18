@@ -6,15 +6,28 @@ export const VENUE_LOCATION = { latitude: -26.5264928, longitude: 27.9813308 };
 
 export const CHECK_IN_RADIUS_KM = 5;
 
-// The wedding day in South Africa, plus the early hours while the party is still on.
-const OPENS_AT = Date.parse('2026-12-23T00:00:00+02:00');
-const CLOSES_AT = Date.parse('2026-12-24T06:00:00+02:00');
+// The wedding day in South Africa, plus the early hours while the party is
+// still on. Admins can change the opening (lib/checkInSettings.ts).
+export const DEFAULT_OPENS_AT = '2026-12-22T22:00:00.000Z';
+export const CLOSES_AT = '2026-12-24T04:00:00.000Z';
+
+// South Africa is UTC+2 all year.
+const VENUE_OFFSET_MS = 2 * 60 * 60 * 1000;
+
+/** ISO date → South African "YYYY-MM-DDTHH:mm", as date inputs use. */
+export function toVenueTime(iso: string): string {
+  return new Date(Date.parse(iso) + VENUE_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+export function fromVenueTime(local: string): string {
+  return new Date(Date.parse(`${local}Z`) - VENUE_OFFSET_MS).toISOString();
+}
 
 export type CheckInWindow = 'early' | 'open' | 'over';
 
-export function checkInWindow(now: number = Date.now()): CheckInWindow {
-  if (now < OPENS_AT) return 'early';
-  return now < CLOSES_AT ? 'open' : 'over';
+export function checkInWindow(opensAt: string, now: number = Date.now()): CheckInWindow {
+  if (now < Date.parse(opensAt)) return 'early';
+  return now < Date.parse(CLOSES_AT) ? 'open' : 'over';
 }
 
 /** Straight-line distance to the venue (haversine). */
