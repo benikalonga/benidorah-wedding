@@ -1,31 +1,28 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import Lightbox, { LightboxItem } from './Lightbox';
+import MomentGroups from './MomentGroups';
 import SectionHeader from './SectionHeader';
 import { useSocketEvent } from '@/lib/useSocket';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
-
-export interface MomentEntry {
-  id: string;
-  uploaderName: string;
-  mediaUrl: string;
-  mediaType: 'image' | 'video';
-}
+import { GROUPS_PER_PAGE, groupMoments, type SharedMoment } from '@/lib/momentGroups';
 
 interface GuestSummary {
   userHashCode: string;
   fullName: string;
+  groupKey: string;
 }
 
 export default function ShareMoment({
   initialMoments,
+  initialHasMore,
   guest,
 }: {
-  initialMoments: MomentEntry[];
+  initialMoments: SharedMoment[];
+  initialHasMore: boolean;
   // Only present when this page was rendered from a guest's own /[hash]
   // link (see app/[hash]/page.tsx) — that's the only proof of "invited
   // guest" this app has, so it also doubles as upload permission below.
@@ -36,18 +33,38 @@ export default function ShareMoment({
   const [moments, setMoments] = useState(initialMoments);
   const [uploaderName, setUploaderName] = useState(guest?.fullName || '');
   const [uploading, setUploading] = useState(false);
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
 
-  useSocketEvent<{ moment: MomentEntry }>('moment:new', (payload) => {
-    setMoments((prev) => [payload.moment, ...prev]);
-  });
-  useSocketEvent<{ momentId: string }>('moment:hidden', (payload) => {
-    setMoments((prev) => prev.filter((m) => m.id !== payload.momentId));
-  });
+  // Our own uploads arrive twice: from the upload itself and from the socket.
+  const add = (moment: SharedMoment) =>
+    setMoments((prev) => (prev.some((m) => m.id === moment.id) ? prev : [moment, ...prev]));
+  const remove = (id: string) => setMoments((prev) => prev.filter((m) => m.id !== id));
+  useSocketEvent<{ moment: SharedMoment }>('moment:new', (payload) => add(payload.moment));
+  useSocketEvent<{ momentId: string }>('moment:hidden', (payload) => remove(payload.momentId));
+
+  const groups = useMemo(() => groupMoments(moments), [moments]);
+
+  /** Asks again for the groups on screen plus a few more, so anything shared meanwhile falls into place. */
+  async function handleSeeMore() {
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/moments?groups=${groups.length + GROUPS_PER_PAGE}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      setMoments(data.moments);
+      setHasMore(data.hasMore);
+      logAction('moments_see_more');
+    } catch {
+      toast.error(t('share.error'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   // Revoke the local object URL whenever it's replaced or the component
   // unmounts, so a stream of picks doesn't quietly leak blob memory.
@@ -69,11 +86,12 @@ export default function ShareMoment({
 
     try {
       const res = await fetch('/api/moments', { method: 'POST', body: formData });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         toast.error(data.error || t('shareMoment.uploadFailed'));
         logAction('moment_upload_error');
       } else {
+        if (data.moment) add(data.moment);
         logAction('moment_upload_success', { mediaType: file.type.startsWith('video') ? 'video' : 'image' });
       }
     } catch {
@@ -116,8 +134,6 @@ export default function ShareMoment({
     const file = e.dataTransfer.files?.[0];
     if (file) processFile(file);
   }
-
-  const lightboxItems: LightboxItem[] = moments.map((m) => ({ url: m.mediaUrl, type: m.mediaType, caption: m.uploaderName }));
 
   return (
     <section id="moments" className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
@@ -201,32 +217,27 @@ export default function ShareMoment({
             </div>
           </>
         ) : (
-          <p className="text-sm text-charcoal/60">{t('shareMoment.lockedMessage')}</p>
+          <p className="text-sm text-charcoal/70">{t('shareMoment.openHint')}</p>
         )}
+        <a href="/share" onClick={() => logAction('share_page_open')} className="btn-gold px-6 py-4 text-center text-sm tracking-widest">
+          {t('shareMoment.open')}
+        </a>
       </motion.div>
 
-      <div className="mt-10 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4">
-        {moments.map((m, idx) => (
-          <button
-            key={m.id}
-            onClick={() => {
-              setOpenIndex(idx);
-              logAction('moment_view', { id: m.id, mediaType: m.mediaType });
-            }}
-            className="overflow-hidden"
-          >
-            {m.mediaType === 'image' ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.mediaUrl} alt={t('shareMoment.uploadedByAlt').replace('{name}', m.uploaderName)} className="aspect-square w-full object-cover transition-transform duration-500 hover:scale-105" loading="lazy" />
-            ) : (
-              <video src={m.mediaUrl} className="aspect-square w-full object-cover" muted />
-            )}
-          </button>
-        ))}
-      </div>
+      {!groups.length && <p className="mt-10 text-sm text-charcoal/60">{t('share.galleryEmpty')}</p>}
+      <MomentGroups groups={groups} ownKey={guest?.groupKey} userHashCode={guest?.userHashCode} compact onDeleted={remove} />
 
-      {openIndex !== null && (
-        <Lightbox items={lightboxItems} index={openIndex} onClose={() => setOpenIndex(null)} onNavigate={setOpenIndex} />
+      {hasMore && (
+        <div className="mt-10 text-center">
+          <button
+            type="button"
+            onClick={handleSeeMore}
+            disabled={loadingMore}
+            className="min-h-12 border border-charcoal/30 px-10 text-sm tracking-widest text-onyx transition-colors hover:border-champagne-gold disabled:opacity-60"
+          >
+            {t(loadingMore ? 'shareMoment.loadingMore' : 'shareMoment.seeMore')}
+          </button>
+        </div>
       )}
     </section>
   );

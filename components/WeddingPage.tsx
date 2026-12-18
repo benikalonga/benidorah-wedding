@@ -21,9 +21,11 @@ import {
   getHistoryItems,
   getGalleryItems,
   getVisibleTickets,
-  getVisibleMoments,
 } from '@/lib/content';
 import { getCheckInSettings } from '@/lib/checkInSettings';
+import { GROUPS_PER_PAGE } from '@/lib/momentGroups';
+import { getLatestMomentGroups } from '@/lib/moments';
+import { guestGroupKey } from '@/lib/shareSession';
 import type { Locale } from '@/lib/i18n';
 import type { Guest, Rsvp } from '@prisma/client';
 
@@ -38,7 +40,7 @@ export default async function WeddingPage({
     getHistoryItems(),
     getGalleryItems(),
     getVisibleTickets(),
-    getVisibleMoments(),
+    getLatestMomentGroups(GROUPS_PER_PAGE),
     getCheckInSettings(),
   ]);
 
@@ -101,13 +103,9 @@ export default async function WeddingPage({
         />
         <DressCode />
         <ShareMoment
-          guest={guest ? { userHashCode: guest.userHashCode, fullName: guest.fullName } : null}
-          initialMoments={moments.map((m) => ({
-            id: m.id,
-            uploaderName: m.uploaderName,
-            mediaUrl: m.mediaUrl,
-            mediaType: m.mediaType,
-          }))}
+          guest={guest ? { userHashCode: guest.userHashCode, fullName: guest.fullName, groupKey: guestGroupKey(guest.id) } : null}
+          initialMoments={moments.moments}
+          initialHasMore={moments.hasMore}
         />
         <Contact />
         <Footer />

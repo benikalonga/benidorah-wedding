@@ -8,7 +8,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!isSession(session)) return session;
 
   const { visible } = await req.json().catch(() => ({ visible: true }));
-  const moment = await prisma.moment.update({ where: { id: params.id }, data: { visible: Boolean(visible) } });
+  const moment = await prisma.moment.update({
+    where: { id: params.id },
+    // Showing it again also restores one its guest deleted.
+    data: visible ? { visible: true, deletedByGuestAt: null } : { visible: false },
+  });
 
   if (!moment.visible) broadcast({ type: 'moment:hidden', momentId: moment.id });
   return NextResponse.json({ ok: true, moment });

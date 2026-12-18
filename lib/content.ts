@@ -74,14 +74,6 @@ export async function getVisibleTickets() {
   });
 }
 
-export async function getVisibleMoments() {
-  return prisma.moment.findMany({
-    where: { visible: true },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
-}
-
 /**
  * Resolves a guest by their capability-token hash and marks the first
  * time their link was opened. Returns null for the generic `/` route or

@@ -5,13 +5,14 @@ import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { sanitizeText } from '@/lib/validation';
 import { broadcast } from '@/lib/realtime';
 import { getShareGuest } from '@/lib/shareSession';
-import { getSharedMoments, toPublicMoment } from '@/lib/moments';
+import { getLatestMomentGroups, toPublicMoment } from '@/lib/moments';
+import { GROUPS_PER_PAGE } from '@/lib/momentGroups';
 import { guestDisplayName } from '@/lib/guestExport';
 
+/** The main page's gallery: `?groups=10` for the 10 guests who shared most recently. */
 export async function GET(req: NextRequest) {
-  const page = Math.max(1, Math.floor(Number(req.nextUrl.searchParams.get('page'))) || 1);
-  const pageSize = 24;
-  return NextResponse.json({ moments: await getSharedMoments({ skip: (page - 1) * pageSize, take: pageSize }) });
+  const groups = Math.max(1, Math.floor(Number(req.nextUrl.searchParams.get('groups'))) || GROUPS_PER_PAGE);
+  return NextResponse.json(await getLatestMomentGroups(groups));
 }
 
 export async function POST(req: NextRequest) {
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
     });
 
     const shared = toPublicMoment(moment, guest);
-    broadcast({ type: 'moment:new', moment: shared });
+    if (!guest.momentsHidden) broadcast({ type: 'moment:new', moment: shared });
     return NextResponse.json({ ok: true, moment: shared });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });

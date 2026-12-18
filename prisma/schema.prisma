@@ -61,6 +61,8 @@ model Guest {
   inviteSentAt  DateTime? @map("invite_sent_at")
   reminderSentAt DateTime? @map("reminder_sent_at")
   presentAt     DateTime? @map("present_at")
+  /// Admin hid everything this guest shares, later uploads included.
+  momentsHidden Boolean  @default(false) @map("moments_hidden")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -110,7 +112,10 @@ model Moment {
   mediaUrl      String    @map("media_url")
   thumbnailUrl  String?   @map("thumbnail_url")
   mediaType     MediaType @map("media_type")
+  /// Set by an admin.
   visible       Boolean   @default(true)
+  /// Deleted by the guest who shared it: kept, but hidden.
+  deletedByGuestAt DateTime? @map("deleted_by_guest_at")
   createdAt     DateTime  @default(now()) @map("created_at")
 
   @@map("moments")

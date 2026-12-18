@@ -185,8 +185,11 @@ const en = {
     title: "Share a Moment",
     description: "Snap it, upload it — everyone sees it live.",
     hint: "Grab a photo with Beni or Dorah — or just the fun around you! Share it here and it'll show up live for everyone. Great memories start with you.",
-    lockedMessage:
-      "Only invited guests can share a moment — open the personal invite link sent to you on WhatsApp to upload your photos and videos here.",
+    openHint: "Find your invitation, confirm you are here, then share your photos and videos.",
+    open: "Share my photos & videos",
+    seeMore: "See more",
+    loadingMore: "Loading…",
+    moreFrom: "See {count} more from {name}",
     namePlaceholder: "Your name",
     browseFiles: "Browse files",
     orDragDrop: "or drag and drop",
@@ -196,6 +199,12 @@ const en = {
     uploadFailed: "Upload failed",
     uploadFailedConn: "Upload failed — check your connection and try again.",
     uploadedByAlt: "Uploaded by {name}",
+    delete: "Delete",
+    deleting: "Deleting…",
+    deleteTitle: "Delete this moment?",
+    deleteHint: "Guests will no longer see it here.",
+    deleted: "Deleted.",
+    deleteFailed: "It couldn't be deleted. Please check your connection and try again.",
   },
   share: {
     opensOn: "This page opens on {date}. See you there!",
@@ -409,8 +418,11 @@ const fr: typeof en = {
     description:
       "Prenez la photo, envoyez-la — tout le monde la voit en direct.",
     hint: "Prenez une photo avec Beni ou Dorah — ou simplement l'ambiance autour de vous ! Partagez-la ici, elle apparaîtra en direct pour tout le monde. Les plus beaux souvenirs commencent avec vous.",
-    lockedMessage:
-      "Seuls les invités peuvent partager un instant — ouvrez le lien d'invitation personnel envoyé sur WhatsApp pour y publier vos photos et vidéos.",
+    openHint: "Trouvez votre invitation, confirmez votre présence, puis partagez vos photos et vidéos.",
+    open: "Partager mes photos et vidéos",
+    seeMore: "Voir plus",
+    loadingMore: "Chargement…",
+    moreFrom: "Voir {count} autres de {name}",
     namePlaceholder: "Votre nom",
     browseFiles: "Parcourir les fichiers",
     orDragDrop: "ou glissez-déposez",
@@ -421,6 +433,12 @@ const fr: typeof en = {
     uploadFailedConn:
       "Échec de l'envoi — vérifiez votre connexion et réessayez.",
     uploadedByAlt: "Publié par {name}",
+    delete: "Supprimer",
+    deleting: "Suppression…",
+    deleteTitle: "Supprimer ce moment ?",
+    deleteHint: "Les invités ne le verront plus ici.",
+    deleted: "Supprimé.",
+    deleteFailed: "La suppression a échoué. Vérifiez votre connexion et réessayez.",
   },
   share: {
     opensOn: "Cette page ouvre le {date}. À très bientôt !",

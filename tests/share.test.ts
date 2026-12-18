@@ -41,7 +41,7 @@ describe('QR page: grouped moments', () => {
   const guest = (id: string, inviteCode: string) => ({ id, fullName: 'Grace', partnerName: null, inviteCode });
   const moment = (id: string, owner: ReturnType<typeof guest>): SharedMoment =>
     toPublicMoment(
-      { id, guestId: owner.id, uploaderName: 'x', mediaUrl: '/m.jpg', thumbnailUrl: null, mediaType: 'image', visible: true, createdAt: new Date(0) },
+      { id, guestId: owner.id, uploaderName: 'x', mediaUrl: '/m.jpg', thumbnailUrl: null, mediaType: 'image', visible: true, deletedByGuestAt: null, createdAt: new Date(0) },
       owner,
     );
   const a = guest('id-a', '123456');

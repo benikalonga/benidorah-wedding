@@ -18,8 +18,11 @@ export interface MomentGroup {
   moments: SharedMoment[];
 }
 
-/** One group per guest: your own first, then whoever shared most recently. `moments` come newest first. */
-export function groupMoments(moments: SharedMoment[], ownKey: string): MomentGroup[] {
+/** How many guests the main page shows at first, and adds per "See more". */
+export const GROUPS_PER_PAGE = 5;
+
+/** One group per guest: your own first (given `ownKey`), then whoever shared most recently. `moments` come newest first. */
+export function groupMoments(moments: SharedMoment[], ownKey?: string): MomentGroup[] {
   const groups = new Map<string, MomentGroup>();
   for (const m of moments) {
     const group = groups.get(m.groupKey);
