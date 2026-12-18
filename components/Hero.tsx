@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   motion,
   useScroll,
@@ -23,9 +23,12 @@ const LOADER_TIMEOUT_MS = 6000;
 export default function Hero({
   coupleNames,
   posterSrc,
+  checkIn,
 }: {
   coupleNames: string;
   posterSrc: string;
+  /** The "I am PRESENT" button, on personal guest links only. */
+  checkIn?: ReactNode;
 }) {
   const { t } = useLocale();
   // Shared with RSVPForm — flips to false the instant a guest submits
@@ -360,6 +363,16 @@ export default function Hero({
               <CountdownTimer targetIso={WEDDING_DATE_ISO} />
             </motion.div>
 
+            {checkIn && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, delay: 0.65 }}
+              >
+                {checkIn}
+              </motion.div>
+            )}
+
             {needsRsvp && (
               <motion.button
                 type="button"
@@ -367,7 +380,11 @@ export default function Hero({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.7, delay: 0.7 }}
-                className="btn-gold pointer-events-auto mt-6 px-6 py-3 text-xs uppercase tracking-widest"
+                className={
+                  checkIn
+                    ? "pointer-events-auto text-xs uppercase tracking-widest text-ivory underline underline-offset-4"
+                    : "btn-gold pointer-events-auto mt-6 px-6 py-3 text-xs uppercase tracking-widest"
+                }
               >
                 {t("hero.goToRsvp")}
               </motion.button>

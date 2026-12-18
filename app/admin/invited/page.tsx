@@ -45,8 +45,8 @@ interface GuestRow {
   } | null;
 }
 
-// The "Present" check-in button is only needed on the day itself — hidden
-// until then, flip back to true to bring it back.
+// The manual "Present" button — hidden for now, flip back to true to bring it
+// back. Guests already checked in always show their green "Present" badge.
 const SHOW_PRESENT_BUTTON = false;
 
 type AttendingFilter = 'all' | 'responded' | 'attending' | 'yes' | 'one_only' | 'declined' | 'pending';
@@ -391,7 +391,7 @@ function InvitedPageInner() {
           sentAt={g.reminderSentAt}
           onClearSent={() => clearReminder(g)}
         />
-        {!SHOW_PRESENT_BUTTON ? null : g.presentAt ? (
+        {g.presentAt ? (
           <button
             type="button"
             onClick={() => setPresent(g, false)}
@@ -401,7 +401,7 @@ function InvitedPageInner() {
             <IconCheck width={12} height={12} />
             Present
           </button>
-        ) : (
+        ) : !SHOW_PRESENT_BUTTON ? null : (
           <Button variant="outline" size="sm" icon={<IconCheck width={14} height={14} />} onClick={() => setPresent(g, true)}>
             Present
           </Button>

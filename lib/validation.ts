@@ -10,6 +10,12 @@ export const rsvpSchema = z.object({
   displayNameOnWall: z.boolean().default(false),
 });
 
+export const checkInSchema = z.object({
+  guestId: z.string().uuid(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
 export const rsvpCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });

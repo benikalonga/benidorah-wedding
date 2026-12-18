@@ -15,6 +15,7 @@ import ShareMoment from './ShareMoment';
 import Contact from './Contact';
 import Footer from './Footer';
 import InstallPrompt from './InstallPrompt';
+import CheckInButton from './CheckInButton';
 import {
   SITE_COPY,
   getHistoryItems,
@@ -66,6 +67,7 @@ export default async function WeddingPage({
         <Hero
           coupleNames={SITE_COPY.coupleNames}
           posterSrc="/images/couple/hero-poster.jpg"
+          checkIn={guest && <CheckInButton guestId={guest.id} initialPresent={!!guest.presentAt} />}
         />
         <History
           items={history.map((h) => ({
