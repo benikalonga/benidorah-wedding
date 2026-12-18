@@ -15,7 +15,7 @@ import { getCheckInSettings } from '@/lib/checkInSettings';
 export async function POST(req: NextRequest) {
   const parsed = checkInSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid' }, { status: 400 });
-  const { position } = parsed.data;
+  const { position, force } = parsed.data;
   const guestId = parsed.data.guestId ?? (await getShareGuest())?.id;
   if (!guestId) return NextResponse.json({ error: 'invalid' }, { status: 401 });
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (requireVenue) {
     if (!position) return NextResponse.json({ error: 'location_needed' }, { status: 403 });
     const km = distanceKm(position, venue);
-    if (!isAtVenue(km)) {
+    if (!isAtVenue(km) && !force) {
       return NextResponse.json({ error: 'too_far', distanceKm: Math.round(km * 10) / 10 }, { status: 403 });
     }
   }

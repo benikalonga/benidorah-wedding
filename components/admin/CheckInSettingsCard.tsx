@@ -140,9 +140,9 @@ export default function CheckInSettingsCard() {
               className="mt-0.5 h-4 w-4 accent-champagne-gold"
             />
             <span>
-              <span className="font-medium">Guests must be within {CHECK_IN_RADIUS_KM} km of the venue</span>
+              <span className="font-medium">Check that guests are within {CHECK_IN_RADIUS_KM} km of the venue</span>
               <span className="mt-0.5 block text-xs text-charcoal/70">
-                If unticked, guests can check in from anywhere, without sharing their location.
+                Guests further away see a warning, and can still confirm they are present. If unticked, nobody is asked for their location.
               </span>
             </span>
           </label>
@@ -181,7 +181,7 @@ export default function CheckInSettingsCard() {
               </div>
               {kmFromRealVenue >= 0.5 && (
                 <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  This is {kmFromRealVenue.toFixed(1)} km from Suitability Gardens. Change it back before the wedding, or guests there may not be able to check in.
+                  This is {kmFromRealVenue.toFixed(1)} km from Suitability Gardens. Change it back before the wedding, or guests there will be told they are too far away.
                 </p>
               )}
             </div>

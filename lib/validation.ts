@@ -20,6 +20,8 @@ export const checkInSchema = z.object({
   guestId: z.string().uuid().optional(),
   // Only left out when the admin lets guests check in from anywhere.
   position: coordinatesSchema.optional(),
+  // The guest was told they look too far away and confirmed they are present.
+  force: z.boolean().optional(),
 });
 
 export const checkInSettingsSchema = z.object({

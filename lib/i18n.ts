@@ -76,6 +76,10 @@ const en = {
   checkIn: {
     button: "I am PRESENT",
     checking: "Checking your location…",
+    refresh: "Refresh",
+    farTitle: "Are you at the venue?",
+    confirm: "Confirm present",
+    cancel: "Cancel",
     done: "You are checked in. Welcome!",
     early: "Check-in isn't open yet. Please come back a little later.",
     over: "Check-in is now closed. Thank you for celebrating with us!",
@@ -294,6 +298,10 @@ const fr: typeof en = {
   checkIn: {
     button: "Je suis PRÉSENT(E)",
     checking: "Vérification de votre position…",
+    refresh: "Actualiser",
+    farTitle: "Êtes-vous sur place ?",
+    confirm: "Confirmer ma présence",
+    cancel: "Annuler",
     done: "Votre présence est enregistrée. Bienvenue !",
     early: "L'enregistrement n'est pas encore ouvert. Revenez un peu plus tard.",
     over: "L'enregistrement est terminé. Merci d'avoir célébré avec nous !",

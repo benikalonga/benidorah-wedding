@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
 import { dateLocaleTag } from '@/lib/i18n';
@@ -42,20 +43,24 @@ export default function CheckInButton({
   // Kept as a key + distance, not text, so it follows the language toggle.
   const [problem, setProblem] = useState<{ key: string; distanceKm?: number; rough?: boolean } | null>(null);
 
+  // Set while the "you seem too far away" popup is open.
+  const [farCoords, setFarCoords] = useState<GeolocationCoordinates | null>(null);
+
   function fail(key: string, extra: { distanceKm?: number; rough?: boolean } = {}) {
     setProblem({ key, ...extra });
     logAction('check_in_failed', { reason: key, ...extra });
   }
 
-  async function handleCheckIn(withLocation: boolean) {
+  /** `confirmed` is the position of a guest who was told they look too far away and insists. */
+  async function handleCheckIn(withLocation: boolean, confirmed?: GeolocationCoordinates) {
     setProblem(null);
     if (withLocation && !('geolocation' in navigator)) return fail('unavailable');
 
     setChecking(true);
     try {
-      let coords: GeolocationCoordinates | undefined;
+      let coords = confirmed;
       try {
-        if (withLocation) coords = (await getPosition()).coords;
+        if (withLocation && !coords) coords = (await getPosition()).coords;
       } catch (err) {
         return fail((err as GeolocationPositionError).code === 1 ? 'denied' : 'unavailable');
       }
@@ -64,17 +69,18 @@ export default function CheckInButton({
       const res = await fetch('/api/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestId, position }),
+        body: JSON.stringify({ guestId, position, force: !!confirmed }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setPresent(true);
         onPresent?.();
-        logAction('check_in_success');
+        logAction('check_in_success', confirmed && { confirmedFromKm: problem?.distanceKm });
       } else if (data.error === 'location_needed' && !withLocation) {
         // The admin turned the rule back on after this page was opened.
         await handleCheckIn(true);
       } else if (data.error === 'too_far') {
+        setFarCoords(coords ?? null);
         fail('tooFar', { distanceKm: data.distanceKm, rough: (coords?.accuracy ?? 0) > ROUGH_LOCATION_METERS });
       } else {
         fail(data.error === 'early' || data.error === 'over' ? data.error : 'error');
@@ -101,6 +107,8 @@ export default function CheckInButton({
   }
 
   const distance = problem?.distanceKm?.toLocaleString(dateLocaleTag(locale), { maximumFractionDigits: 1 });
+  const problemText =
+    problem && t(`checkIn.${problem.key}`).replace('{distance}', distance ?? '') + (problem.rough ? ` ${t('checkIn.rough')}` : '');
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -117,11 +125,51 @@ export default function CheckInButton({
         {checking ? t('checkIn.checking') : t('checkIn.button')}
       </button>
       {problem && (
-        <p role="alert" className="max-w-sm bg-onyx/70 px-4 py-2 text-sm text-ivory backdrop-blur-sm">
-          {t(`checkIn.${problem.key}`).replace('{distance}', distance ?? '')}
-          {problem.rough && ` ${t('checkIn.rough')}`}
-        </p>
+        <div className="pointer-events-auto flex max-w-sm flex-col items-center gap-3 bg-onyx/70 px-4 py-3 text-center text-sm text-ivory backdrop-blur-sm">
+          <p role="alert">{problemText}</p>
+          {/* A full reload: browsers often need one after location is allowed, and it picks up changed settings. */}
+          <button
+            type="button"
+            onClick={() => {
+              logAction('check_in_refresh', { reason: problem.key });
+              window.location.reload();
+            }}
+            className="flex min-h-11 items-center gap-2 border border-ivory/50 px-6 text-sm text-ivory transition-colors hover:border-champagne-gold-light hover:text-champagne-gold-light"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M20 11a8 8 0 1 0-2.3 6.3" />
+              <path d="M20 5v6h-6" />
+            </svg>
+            {t('checkIn.refresh')}
+          </button>
+        </div>
       )}
+
+      <RadixDialog.Root open={!!farCoords} onOpenChange={(open) => !open && setFarCoords(null)}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-[70] bg-onyx/70 backdrop-blur-sm" />
+          <RadixDialog.Content className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 bg-ivory p-7 text-center shadow-xl">
+            <RadixDialog.Title className="section-title text-2xl text-onyx">{t('checkIn.farTitle')}</RadixDialog.Title>
+            <RadixDialog.Description className="mt-3 text-sm text-charcoal/80">{problemText}</RadixDialog.Description>
+            <div className="mt-6 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const coords = farCoords!;
+                  setFarCoords(null);
+                  handleCheckIn(true, coords);
+                }}
+                className="btn-gold min-h-12 px-6 text-sm tracking-widest"
+              >
+                {t('checkIn.confirm')}
+              </button>
+              <RadixDialog.Close className="min-h-11 px-6 text-sm text-charcoal/80 underline underline-offset-4 hover:text-onyx">
+                {t('checkIn.cancel')}
+              </RadixDialog.Close>
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
     </div>
   );
 }
