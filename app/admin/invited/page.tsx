@@ -45,10 +45,6 @@ interface GuestRow {
   } | null;
 }
 
-// The manual "Present" button — hidden for now, flip back to true to bring it
-// back. Guests already checked in always show their green "Present" badge.
-const SHOW_PRESENT_BUTTON = false;
-
 type AttendingFilter = 'all' | 'responded' | 'attending' | 'yes' | 'one_only' | 'declined' | 'pending';
 type YesNoFilter = 'all' | 'yes' | 'no';
 type SideFilter = 'all' | 'groom' | 'bride';
@@ -401,7 +397,7 @@ function InvitedPageInner() {
             <IconCheck width={12} height={12} />
             Present
           </button>
-        ) : !SHOW_PRESENT_BUTTON ? null : (
+        ) : (
           <Button variant="outline" size="sm" icon={<IconCheck width={14} height={14} />} onClick={() => setPresent(g, true)}>
             Present
           </Button>
