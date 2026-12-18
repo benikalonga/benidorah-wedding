@@ -1,8 +1,13 @@
 // Guest self check-in ("I am PRESENT") — rules shared by the button and the
 // server, which has the final say (app/api/check-in/route.ts).
 
-/** Suitability Gardens, from its Google Maps listing. */
-export const VENUE_LOCATION = { latitude: -26.5264928, longitude: 27.9813308 };
+export interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
+/** Suitability Gardens, from its Google Maps listing. Admins can check guests in around another place to test. */
+export const VENUE_LOCATION: Coordinates = { latitude: -26.5264928, longitude: 27.9813308 };
 
 export const CHECK_IN_RADIUS_KM = 5;
 
@@ -30,17 +35,25 @@ export function checkInWindow(opensAt: string, now: number = Date.now()): CheckI
   return now < Date.parse(CLOSES_AT) ? 'open' : 'over';
 }
 
-/** Straight-line distance to the venue (haversine). */
-export function distanceToVenueKm(from: { latitude: number; longitude: number }): number {
+/** Reads "-26.5264928, 27.9813308", the way Google Maps copies coordinates. */
+export function parseCoordinates(text: string): Coordinates | null {
+  const match = text.trim().match(/^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+  if (!match) return null;
+  const [latitude, longitude] = [Number(match[1]), Number(match[2])];
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+}
+
+/** Straight-line distance (haversine). */
+export function distanceKm(from: Coordinates, to: Coordinates): number {
   const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = rad(VENUE_LOCATION.latitude - from.latitude);
-  const dLng = rad(VENUE_LOCATION.longitude - from.longitude);
+  const dLat = rad(to.latitude - from.latitude);
+  const dLng = rad(to.longitude - from.longitude);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(from.latitude)) * Math.cos(rad(VENUE_LOCATION.latitude)) * Math.sin(dLng / 2) ** 2;
+    Math.cos(rad(from.latitude)) * Math.cos(rad(to.latitude)) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-export function isAtVenue(distanceKm: number): boolean {
-  return distanceKm < CHECK_IN_RADIUS_KM;
+export function isAtVenue(km: number): boolean {
+  return km < CHECK_IN_RADIUS_KM;
 }

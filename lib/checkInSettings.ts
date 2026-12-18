@@ -2,7 +2,7 @@
 
 import { prisma } from './db';
 import { checkInSettingsSchema } from './validation';
-import { DEFAULT_OPENS_AT, checkInWindow, type CheckInWindow } from './checkIn';
+import { DEFAULT_OPENS_AT, VENUE_LOCATION, checkInWindow, type CheckInWindow, type Coordinates } from './checkIn';
 
 const KEY = 'check_in';
 
@@ -11,9 +11,11 @@ export interface CheckInSettings {
   opensAt: string;
   /** Whether guests must share their location and be near the venue. */
   requireVenue: boolean;
+  /** Where guests must be near. Only used for check-in, not the address on the site. */
+  venue: Coordinates;
 }
 
-const DEFAULTS: CheckInSettings = { opensAt: DEFAULT_OPENS_AT, requireVenue: true };
+const DEFAULTS: CheckInSettings = { opensAt: DEFAULT_OPENS_AT, requireVenue: true, venue: VENUE_LOCATION };
 
 export async function getCheckInSettings(): Promise<CheckInSettings & { window: CheckInWindow }> {
   const row = await prisma.siteSetting.findUnique({ where: { key: KEY } });

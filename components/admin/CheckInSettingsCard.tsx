@@ -5,7 +5,20 @@ import { toast } from 'sonner';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Skeleton from './ui/Skeleton';
-import { CHECK_IN_RADIUS_KM, CLOSES_AT, DEFAULT_OPENS_AT, fromVenueTime, toVenueTime, type CheckInWindow } from '@/lib/checkIn';
+import {
+  CHECK_IN_RADIUS_KM,
+  CLOSES_AT,
+  DEFAULT_OPENS_AT,
+  VENUE_LOCATION,
+  distanceKm,
+  fromVenueTime,
+  parseCoordinates,
+  toVenueTime,
+  type CheckInWindow,
+  type Coordinates,
+} from '@/lib/checkIn';
+
+const formatCoordinates = (c: Coordinates) => `${c.latitude}, ${c.longitude}`;
 
 const STATUS: Record<CheckInWindow, string> = {
   early: 'Not open yet: guests do not see it.',
@@ -18,13 +31,16 @@ export default function CheckInSettingsCard() {
   // Edited as South African wall-clock time, wherever the admin's computer is.
   const [opensAt, setOpensAt] = useState('');
   const [requireVenue, setRequireVenue] = useState(true);
+  const [venueText, setVenueText] = useState('');
+  const [locating, setLocating] = useState(false);
   const [status, setStatus] = useState<CheckInWindow | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  function show(data: { opensAt: string; requireVenue: boolean; window: CheckInWindow }) {
+  function show(data: { opensAt: string; requireVenue: boolean; venue: Coordinates; window: CheckInWindow }) {
     setOpensAt(toVenueTime(data.opensAt));
     setRequireVenue(data.requireVenue);
+    setVenueText(formatCoordinates(data.venue));
     setStatus(data.window);
   }
 
@@ -35,14 +51,42 @@ export default function CheckInSettingsCard() {
       .catch(() => setFailed(true));
   }, []);
 
+  // With the rule off the field is hidden, so a typo in it must not block saving.
+  const venue = parseCoordinates(venueText) ?? (requireVenue ? null : VENUE_LOCATION);
+  const kmFromRealVenue = venue ? distanceKm(venue, VENUE_LOCATION) : 0;
+
+  function fillMyLocation() {
+    if (!('geolocation' in navigator)) {
+      toast.error('This browser cannot find your location.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        setVenueText(`${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`);
+        toast.success(`Location found, accurate to about ${Math.round(coords.accuracy)} m. Press Save to use it.`);
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(err.code === 1 ? 'Allow location for this site in your browser, then try again.' : 'Could not find your location. Please try again.');
+      },
+      { enableHighAccuracy: true, timeout: 20_000 },
+    );
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (!venue) {
+      toast.error('Enter the location as two numbers, like -26.5264928, 27.9813308.');
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/admin/settings/check-in', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ opensAt: opensAt ? fromVenueTime(opensAt) : null, requireVenue }),
+        body: JSON.stringify({ opensAt: opensAt ? fromVenueTime(opensAt) : null, requireVenue, venue }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -98,10 +142,50 @@ export default function CheckInSettingsCard() {
             <span>
               <span className="font-medium">Guests must be within {CHECK_IN_RADIUS_KM} km of the venue</span>
               <span className="mt-0.5 block text-xs text-charcoal/70">
-                Untick it to test from home. Guests can then check in from anywhere, without sharing their location.
+                If unticked, guests can check in from anywhere, without sharing their location.
               </span>
             </span>
           </label>
+
+          {requireVenue && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="check-in-venue" className="text-sm font-medium text-onyx">
+                Venue location for check-in
+              </label>
+              <input
+                id="check-in-venue"
+                type="text"
+                required
+                autoComplete="off"
+                value={venueText}
+                onChange={(e) => setVenueText(e.target.value)}
+                className="w-full max-w-xs rounded-xl border border-onyx/15 bg-white px-3 py-2.5 text-base text-onyx sm:text-sm"
+              />
+              <p className="text-xs text-charcoal/70">
+                Coordinates, as copied from Google Maps. This does not change the address shown to guests.
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button variant="outline" size="sm" type="button" loading={locating} onClick={fillMyLocation}>
+                  Use my current location
+                </Button>
+                {venue && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${venue.latitude},${venue.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm text-onyx underline underline-offset-4"
+                  >
+                    View on map
+                  </a>
+                )}
+              </div>
+              {kmFromRealVenue >= 0.5 && (
+                <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  This is {kmFromRealVenue.toFixed(1)} km from Suitability Gardens. Change it back before the wedding, or guests there may not be able to check in.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="primary" type="submit" loading={saving}>
@@ -113,6 +197,7 @@ export default function CheckInSettingsCard() {
               onClick={() => {
                 setOpensAt(toVenueTime(DEFAULT_OPENS_AT));
                 setRequireVenue(true);
+                setVenueText(formatCoordinates(VENUE_LOCATION));
               }}
             >
               Use wedding day settings

@@ -15,7 +15,7 @@ export async function PUT(req: NextRequest) {
 
   const parsed = checkInSettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Choose a date and time before check-in closes.' }, { status: 400 });
+    return NextResponse.json({ error: 'Choose a date before check-in closes, and a valid location.' }, { status: 400 });
   }
   await saveCheckInSettings(parsed.data);
   return NextResponse.json(await getCheckInSettings());

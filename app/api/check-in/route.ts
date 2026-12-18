@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import { checkInSchema } from '@/lib/validation';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { getShareGuest } from '@/lib/shareSession';
-import { distanceToVenueKm, isAtVenue } from '@/lib/checkIn';
+import { distanceKm, isAtVenue } from '@/lib/checkIn';
 import { getCheckInSettings } from '@/lib/checkInSettings';
 
 /**
@@ -28,14 +28,14 @@ export async function POST(req: NextRequest) {
   if (!guest) return NextResponse.json({ error: 'invalid' }, { status: 404 });
   if (guest.presentAt) return NextResponse.json({ ok: true });
 
-  const { window, requireVenue } = await getCheckInSettings();
+  const { window, requireVenue, venue } = await getCheckInSettings();
   if (window !== 'open') return NextResponse.json({ error: window }, { status: 403 });
 
   if (requireVenue) {
     if (!position) return NextResponse.json({ error: 'location_needed' }, { status: 403 });
-    const distanceKm = distanceToVenueKm(position);
-    if (!isAtVenue(distanceKm)) {
-      return NextResponse.json({ error: 'too_far', distanceKm: Math.round(distanceKm * 10) / 10 }, { status: 403 });
+    const km = distanceKm(position, venue);
+    if (!isAtVenue(km)) {
+      return NextResponse.json({ error: 'too_far', distanceKm: Math.round(km * 10) / 10 }, { status: 403 });
     }
   }
 

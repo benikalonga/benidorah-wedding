@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CLOSES_AT } from './checkIn';
+import { CLOSES_AT, VENUE_LOCATION } from './checkIn';
 import { fitsOneSms } from './sms';
 import { WHATSAPP_MAX_LENGTH } from './whatsappBulk';
 
@@ -11,12 +11,15 @@ export const rsvpSchema = z.object({
   displayNameOnWall: z.boolean().default(false),
 });
 
+const coordinatesSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
 export const checkInSchema = z.object({
   guestId: z.string().uuid().optional(),
   // Only left out when the admin lets guests check in from anywhere.
-  position: z
-    .object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
-    .optional(),
+  position: coordinatesSchema.optional(),
 });
 
 export const checkInSettingsSchema = z.object({
@@ -25,6 +28,8 @@ export const checkInSettingsSchema = z.object({
     .datetime()
     .refine((iso) => Date.parse(iso) < Date.parse(CLOSES_AT)),
   requireVenue: z.boolean(),
+  // Settings saved before this existed don't have it.
+  venue: coordinatesSchema.default(VENUE_LOCATION),
 });
 
 export const rsvpCodeSchema = z.object({
