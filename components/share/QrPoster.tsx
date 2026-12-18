@@ -21,7 +21,7 @@ const TARGET_URL = `${SITE}/share`;
 
 const STEPS = [
   ['Scan the code with your phone camera', 'Scannez le code avec votre téléphone'],
-  ['Enter your unique code or your name', 'Entrez votre code unique ou votre nom'],
+  ['Enter your name or your unique code', 'Entrez votre nom ou votre code unique'],
   ['Share your photos and videos', 'Partagez vos photos et vidéos'],
 ];
 
