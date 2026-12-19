@@ -5,6 +5,8 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
 import { dateLocaleTag } from '@/lib/i18n';
+import type { SeatPlan } from '@/lib/seating';
+import MySeat from './seating/MySeat';
 
 // Beyond this the phone is only sharing a rough area ("Precise Location" off).
 const ROUGH_LOCATION_METERS = 1500;
@@ -29,16 +31,23 @@ export default function CheckInButton({
   initialPresent,
   requireVenue,
   onPresent,
+  initialSeatPlan = null,
+  directionsHref,
 }: {
   guestId?: string;
   initialPresent: boolean;
   /** False when the admin lets guests check in from anywhere: no location is asked for. */
   requireVenue: boolean;
   onPresent?: () => void;
+  /** For a guest already checked in. */
+  initialSeatPlan?: SeatPlan | null;
+  /** Where "Direct Me" leads. Without it the seat isn't shown here (/share does it itself). */
+  directionsHref?: string;
 }) {
   const { t, locale } = useLocale();
   const { logAction } = useActivityLog();
   const [present, setPresent] = useState(initialPresent);
+  const [seatPlan, setSeatPlan] = useState(initialSeatPlan);
   const [checking, setChecking] = useState(false);
   // Kept as a key + distance, not text, so it follows the language toggle.
   const [problem, setProblem] = useState<{ key: string; distanceKm?: number; rough?: boolean } | null>(null);
@@ -74,6 +83,7 @@ export default function CheckInButton({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setPresent(true);
+        setSeatPlan(data.seatPlan ?? null);
         onPresent?.();
         logAction('check_in_success', confirmed && { confirmedFromKm: problem?.distanceKm });
       } else if (data.error === 'location_needed' && !withLocation) {
@@ -94,15 +104,25 @@ export default function CheckInButton({
 
   if (present) {
     return (
-      <p
-        role="status"
-        className="hairline-gold flex items-center gap-2 bg-onyx/60 px-6 py-3 text-sm text-champagne-gold-light backdrop-blur-sm"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-          <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {t('checkIn.done')}
-      </p>
+      <div className="flex flex-col items-center gap-3">
+        <p
+          role="status"
+          className="hairline-gold flex items-center gap-2 bg-onyx/60 px-6 py-3 text-sm text-champagne-gold-light backdrop-blur-sm"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {t('checkIn.done')}
+        </p>
+        {seatPlan && directionsHref && (
+          <MySeat
+            plan={seatPlan}
+            directionsHref={directionsHref}
+            justCheckedIn={!initialPresent}
+            className="btn-gold pointer-events-auto min-h-12 px-8 text-sm"
+          />
+        )}
+      </div>
     );
   }
 

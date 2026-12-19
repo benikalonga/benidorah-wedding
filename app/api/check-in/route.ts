@@ -5,6 +5,7 @@ import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { getShareGuest } from '@/lib/shareSession';
 import { distanceKm, isAtVenue } from '@/lib/checkIn';
 import { getCheckInSettings } from '@/lib/checkInSettings';
+import { getSeatPlan } from '@/lib/seatPlan';
 
 /**
  * A guest marking themselves present, from their personal link (`guestId`)
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   const guest = await prisma.guest.findUnique({ where: { id: guestId }, select: { presentAt: true } });
   if (!guest) return NextResponse.json({ error: 'invalid' }, { status: 404 });
-  if (guest.presentAt) return NextResponse.json({ ok: true });
+  if (guest.presentAt) return NextResponse.json({ ok: true, seatPlan: await getSeatPlan(guestId) });
 
   const { window, requireVenue, venue } = await getCheckInSettings();
   if (window !== 'open') return NextResponse.json({ error: window }, { status: 403 });
@@ -40,5 +41,5 @@ export async function POST(req: NextRequest) {
   }
 
   await prisma.guest.update({ where: { id: guestId }, data: { presentAt: new Date() } });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, seatPlan: await getSeatPlan(guestId) });
 }

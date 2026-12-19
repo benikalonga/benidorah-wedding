@@ -26,6 +26,7 @@ import { getCheckInSettings } from '@/lib/checkInSettings';
 import { GROUPS_PER_PAGE } from '@/lib/momentGroups';
 import { getLatestMomentGroups } from '@/lib/moments';
 import { guestGroupKey } from '@/lib/shareSession';
+import { getSeatPlan } from '@/lib/seatPlan';
 import type { Locale } from '@/lib/i18n';
 import type { Guest, Rsvp } from '@prisma/client';
 
@@ -43,6 +44,8 @@ export default async function WeddingPage({
     getLatestMomentGroups(GROUPS_PER_PAGE),
     getCheckInSettings(),
   ]);
+
+  const seatPlan = guest?.presentAt && checkIn.window === 'open' ? await getSeatPlan(guest.id) : null;
 
   const rsvpGuest = guest
     ? {
@@ -74,7 +77,13 @@ export default async function WeddingPage({
           checkIn={
             guest &&
             checkIn.window === 'open' && (
-              <CheckInButton guestId={guest.id} initialPresent={!!guest.presentAt} requireVenue={checkIn.requireVenue} />
+              <CheckInButton
+                guestId={guest.id}
+                initialPresent={!!guest.presentAt}
+                requireVenue={checkIn.requireVenue}
+                initialSeatPlan={seatPlan}
+                directionsHref={`/${guest.userHashCode}/seat`}
+              />
             )
           }
         />

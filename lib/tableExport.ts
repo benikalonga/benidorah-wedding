@@ -3,6 +3,7 @@
 // plain text for WhatsApp.
 
 import { guestHeads, headcount } from './headcount';
+import { byName, isAttending, numberSeats } from './seating';
 import { guestDisplayName, rsvpStatusLabel, SIDE_LABEL } from './guestExport';
 import type { SheetData } from 'write-excel-file/universal';
 
@@ -13,6 +14,7 @@ export interface SeatingTable {
 }
 
 export interface SeatingGuest {
+  id: string;
   type: 'single' | 'couple';
   fullName: string;
   partnerName: string | null;
@@ -32,11 +34,8 @@ export interface SeatingOptions {
 export interface SeatingGroup {
   /** null for the "No table" group of guests not seated anywhere. */
   table: SeatingTable | null;
-  guests: SeatingGuest[];
-}
-
-export function isAttending(g: Pick<SeatingGuest, 'rsvp'>): boolean {
-  return g.rsvp?.attending === 'yes' || g.rsvp?.attending === 'one_only';
+  /** `seats` are the numbers guests see on the seating plan, empty for those who didn't say yes. */
+  guests: (SeatingGuest & { seats: number[] })[];
 }
 
 /**
@@ -48,9 +47,12 @@ export function buildSeatingGroups(
   guests: SeatingGuest[],
   { onlyAttending, excludeEmpty }: SeatingOptions,
 ): SeatingGroup[] {
+  // Numbered from everyone, so the options never change a seat number.
+  const { seatsByGuest } = numberSeats(tables, guests);
   const included = guests
     .filter((g) => !onlyAttending || isAttending(g))
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(byName)
+    .map((g) => ({ ...g, seats: seatsByGuest.get(g.id) ?? [] }));
 
   const groups: SeatingGroup[] = [...tables]
     .sort((a, b) => a.tableNumber - b.tableNumber)
@@ -77,7 +79,7 @@ export function buildSeatingExcelSheet(groups: SeatingGroup[]) {
   const bold = (value: string) => ({ value, fontWeight: 'bold' as const });
   const text = (value: string) => ({ value, type: String });
 
-  const rows: SheetData = [['No', 'Guest', 'Type', 'People', 'Side', 'Phone', 'RSVP status'].map(bold)];
+  const rows: SheetData = [['No', 'Guest', 'Type', 'People', 'Side', 'Phone', 'RSVP status', 'Seat number'].map(bold)];
   groups.forEach((group, gi) => {
     if (gi > 0) rows.push([]);
     rows.push([bold(groupTitle(group))]);
@@ -92,14 +94,20 @@ export function buildSeatingExcelSheet(groups: SeatingGroup[]) {
         // String type keeps "+27…" as typed instead of Excel turning it into a number.
         text(g.phoneNumber),
         text(rsvpStatusLabel(g.rsvp?.attending)),
+        text(g.seats.join(', ')),
       ]),
     );
   });
 
   return {
     sheetData: rows,
-    columns: [{ width: 22 }, { width: 32 }, { width: 9 }, { width: 8 }, { width: 13 }, { width: 16 }, { width: 13 }],
+    columns: [{ width: 22 }, { width: 32 }, { width: 9 }, { width: 8 }, { width: 13 }, { width: 16 }, { width: 13 }, { width: 12 }],
   };
+}
+
+function seatText(seats: number[]): string {
+  if (!seats.length) return '';
+  return `, ${seats.length > 1 ? 'seats' : 'seat'} ${seats.join(' & ')}`;
 }
 
 /** Plain text, no emojis — same reason as the other WhatsApp messages. */
@@ -115,7 +123,7 @@ export function buildSeatingWhatsAppList(groups: SeatingGroup[], options: Seatin
     lines.push('', groupTitle(group));
     if (!group.guests.length) lines.push('No guests');
     group.guests.forEach((g, i) =>
-      lines.push(`${i + 1}. ${g.type === 'couple' ? 'Couple ' : ''}${guestDisplayName(g)} - ${rsvpStatusLabel(g.rsvp?.attending)}`),
+      lines.push(`${i + 1}. ${g.type === 'couple' ? 'Couple ' : ''}${guestDisplayName(g)} - ${rsvpStatusLabel(g.rsvp?.attending)}${seatText(g.seats)}`),
     );
   }
   return lines.join('\n');

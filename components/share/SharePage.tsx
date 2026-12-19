@@ -1,13 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import LocaleToggle from '../LocaleToggle';
 import CheckInButton from '../CheckInButton';
+import MySeat from '../seating/MySeat';
 import { useLocale } from '../LocaleProvider';
 import { useActivityLog } from '../ActivityLogProvider';
 import type { CheckInWindow } from '@/lib/checkIn';
 import { dateLocaleTag } from '@/lib/i18n';
 import type { SharedMoment } from '@/lib/momentGroups';
+import type { SeatPlan } from '@/lib/seating';
 import FindInvitation from './FindInvitation';
 import MomentsBoard from './MomentsBoard';
 
@@ -24,20 +27,30 @@ export default function SharePage({
   requireVenue,
   guest,
   moments,
+  seatPlan,
 }: {
   window: CheckInWindow;
   opensAt: string;
   requireVenue: boolean;
   guest: ShareGuest | null;
   moments: SharedMoment[];
+  /** Once the guest is checked in. */
+  seatPlan: SeatPlan | null;
 }) {
   const { t, locale } = useLocale();
   const { logAction } = useActivityLog();
   const router = useRouter();
+  const [justCheckedIn, setJustCheckedIn] = useState(false);
 
   async function handleSwitchGuest() {
     logAction('share_switch_guest');
+    setJustCheckedIn(false);
     await fetch('/api/share/session', { method: 'DELETE' }).catch(() => null);
+    router.refresh();
+  }
+
+  function handlePresent() {
+    setJustCheckedIn(true);
     router.refresh();
   }
 
@@ -81,11 +94,25 @@ export default function SharePage({
           <div className="hairline-gold mx-auto mt-10 flex max-w-md flex-col items-center gap-6 p-8 text-center">
             <p className="text-sm text-charcoal/70">{t(window === 'over' ? 'checkIn.over' : 'share.checkInFirst')}</p>
             {window === 'open' && (
-              <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={() => router.refresh()} />
+              <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={handlePresent} />
             )}
           </div>
         ) : (
-          <MomentsBoard key={guest.groupKey} ownKey={guest.groupKey} initialMoments={moments} />
+          <>
+            {seatPlan && (
+              <div className="mt-6 text-center">
+                <MySeat
+                  key={guest.groupKey}
+                  plan={seatPlan}
+                  directionsHref="/share/seat"
+                  justCheckedIn={justCheckedIn}
+                  visitKey={guest.groupKey}
+                  className="btn-primary min-h-12 px-8 text-sm"
+                />
+              </div>
+            )}
+            <MomentsBoard key={guest.groupKey} ownKey={guest.groupKey} initialMoments={moments} />
+          </>
         )}
       </div>
     </main>

@@ -9,7 +9,7 @@ import { useConfirm } from './ui/ConfirmDialog';
 import { Field, Input, Textarea } from './ui/form';
 import { IconMessage, IconWhatsApp } from './ui/icons';
 import { guestDisplayName, rsvpStatusLabel } from '@/lib/guestExport';
-import { isAttending } from '@/lib/tableExport';
+import { isAttending } from '@/lib/seating';
 import { defaultWeddingSms, normalizeSmsPhone, plainPunctuation, smsLength } from '@/lib/sms';
 import { defaultWeddingWhatsApp, WHATSAPP_MAX_LENGTH } from '@/lib/whatsappBulk';
 

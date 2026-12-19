@@ -39,6 +39,7 @@
     "socket.io": "^4.8.0",
     "socket.io-client": "^4.8.0",
     "sonner": "^2.0.8",
+    "three": "^0.187.0",
     "write-excel-file": "^4.1.1",
     "zod": "^3.23.8"
   },
@@ -47,6 +48,7 @@
     "@types/node": "^20.16.11",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.187.0",
     "autoprefixer": "^10.4.20",
     "cross-env": "^7.0.3",
     "postcss": "^8.4.47",

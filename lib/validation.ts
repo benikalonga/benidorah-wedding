@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CLOSES_AT, VENUE_LOCATION } from './checkIn';
 import { fitsOneSms } from './sms';
+import { MAX_SEATS_PER_TABLE } from './seating';
 import { WHATSAPP_MAX_LENGTH } from './whatsappBulk';
 
 export const rsvpSchema = z.object({
@@ -64,7 +65,7 @@ export const bulkWhatsAppSchema = z
 
 export const tableInputSchema = z.object({
   tableNumber: z.number().int().positive(),
-  capacity: z.number().int().positive().default(10),
+  capacity: z.number().int().positive().max(MAX_SEATS_PER_TABLE).default(MAX_SEATS_PER_TABLE),
 });
 
 export const giftContributionSchema = z.object({

@@ -16,6 +16,7 @@ import EmptyState from '@/components/admin/ui/EmptyState';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { IconPlus, IconEdit, IconTrash, IconTable, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
 import { headcount } from '@/lib/headcount';
+import { MAX_SEATS_PER_TABLE, numberSeats } from '@/lib/seating';
 import {
   buildSeatingExcelSheet,
   buildSeatingGroups,
@@ -29,10 +30,16 @@ interface TableRow {
   id: string;
   tableNumber: number;
   capacity: number;
-  guests: { id: string; fullName: string; type: 'single' | 'couple' }[];
+  guests: {
+    id: string;
+    fullName: string;
+    type: 'single' | 'couple';
+    tableId: string;
+    rsvp: { attending: string } | null;
+  }[];
 }
 
-const emptyForm = { tableNumber: '', capacity: '10' };
+const emptyForm = { tableNumber: '', capacity: String(MAX_SEATS_PER_TABLE) };
 
 // A couple is one guest row but two physical seats.
 function seatedCount(guests: TableRow['guests']) {
@@ -85,6 +92,12 @@ function TablesPageInner() {
     if (!exportGroups) return;
     shareOnWhatsApp(buildSeatingWhatsAppList(exportGroups, exportOptions));
   }
+
+  // The numbers guests are shown on the seating plan once they check in.
+  const planTables = useMemo(
+    () => new Map(numberSeats(tables ?? [], (tables ?? []).flatMap((t) => t.guests)).tables.map((t) => [t.number, t])),
+    [tables],
+  );
 
   async function load() {
     const data = await fetch('/api/admin/tables').then((r) => r.json());
@@ -204,6 +217,7 @@ function TablesPageInner() {
           {tables.map((t) => {
             const seated = seatedCount(t.guests);
             const full = seated >= t.capacity;
+            const plan = planTables.get(t.tableNumber);
             const isHighlighted = highlight === String(t.tableNumber);
             return (
               <Card
@@ -219,6 +233,18 @@ function TablesPageInner() {
                         {seated} / {t.capacity} seated
                       </Badge>
                     </div>
+                    {!!plan?.seats && (
+                      <p className="mt-2 text-xs text-charcoal/60">
+                        {plan.seats === 1
+                          ? `Seat ${plan.firstSeat} (1 coming)`
+                          : `Seats ${plan.firstSeat}–${plan.firstSeat + plan.seats - 1} (${plan.seats} coming)`}
+                      </p>
+                    )}
+                    {!!plan && plan.seats > MAX_SEATS_PER_TABLE && (
+                      <p className="mt-1 text-xs text-red-600">
+                        {plan.seats - MAX_SEATS_PER_TABLE} too many: a table has {MAX_SEATS_PER_TABLE} seats at most.
+                      </p>
+                    )}
                   </div>
                   <DropdownMenu
                     label={`Actions for Table ${t.tableNumber}`}
@@ -335,6 +361,7 @@ function TablesPageInner() {
               required
               type="number"
               min={1}
+              max={MAX_SEATS_PER_TABLE}
               value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })}
             />

@@ -7,6 +7,7 @@ import { getShareGuest, guestGroupKey } from '@/lib/shareSession';
 import { getSharedMoments } from '@/lib/moments';
 import { getCheckInSettings } from '@/lib/checkInSettings';
 import { guestDisplayName } from '@/lib/guestExport';
+import { getSeatPlan } from '@/lib/seatPlan';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Share a Moment — Beni & Dorah' };
@@ -16,6 +17,8 @@ export default async function Page() {
   const { window, opensAt, requireVenue } = await getCheckInSettings();
   const guest = window === 'early' ? null : await getShareGuest();
   const present = !!guest?.presentAt;
+
+  const [moments, seatPlan] = present ? await Promise.all([getSharedMoments(), getSeatPlan(guest!.id)]) : [[], null];
 
   return (
     <LocaleProvider>
@@ -27,7 +30,8 @@ export default async function Page() {
           opensAt={opensAt}
           requireVenue={requireVenue}
           guest={guest && { name: guestDisplayName(guest), groupKey: guestGroupKey(guest.id), present }}
-          moments={present ? await getSharedMoments() : []}
+          moments={moments}
+          seatPlan={seatPlan}
         />
       </ActivityLogProvider>
     </LocaleProvider>

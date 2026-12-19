@@ -14,6 +14,7 @@ const tables: SeatingTable[] = [
 ];
 
 const guest = (fullName: string, tableId: string | null, attending: string | null, type: 'single' | 'couple' = 'single'): SeatingGuest => ({
+  id: fullName,
   type,
   fullName,
   partnerName: type === 'couple' ? 'Partner' : null,
@@ -61,8 +62,8 @@ describe('Seating exports', () => {
     const text = buildSeatingWhatsAppList(groups, options);
     expect(text).toContain('Only attending guests, empty tables included');
     expect(text).toContain('4 people, 3 tables');
-    expect(text).toContain('Table 1 (1 / 10)\n1. Zola - Attending');
-    expect(text).toContain('Table 2 (2 / 8)\n1. Couple Busi & Partner - Only one');
+    expect(text).toContain('Table 1 (1 / 10)\n1. Zola - Attending, seat 1');
+    expect(text).toContain('Table 2 (2 / 8)\n1. Couple Busi & Partner - Only one, seat 2');
     expect(text).toContain('Table 3 (0 / 10)\nNo guests');
     expect(text).toContain('No table (1)\n1. Dumi - Attending');
   });
@@ -72,5 +73,6 @@ describe('Seating exports', () => {
     expect(sheetData[1]).toEqual([{ value: 'Table 1 (1 / 10)', fontWeight: 'bold' }]);
     expect(sheetData[2]?.[1]).toMatchObject({ value: 'Zola' });
     expect(sheetData[2]?.[5]).toMatchObject({ value: '+27820000000', type: String });
+    expect(sheetData[2]?.[7]).toMatchObject({ value: '1' });
   });
 });
