@@ -19,13 +19,17 @@ const configured = process.env.NEXT_PUBLIC_SITE_URL || '';
 const SITE = /^https:/.test(configured) ? configured.replace(/\/$/, '') : 'https://benidorah.com';
 const TARGET_URL = `${SITE}/share`;
 
+// In the middle of the code. Small enough for the code's error correction to fill in what it covers.
+const PHOTO_URL = '/images/couple/qr-couple.jpg';
+const PHOTO_CELLS = 15;
+
 const STEPS = [
   ['Scan the code with your phone camera', 'Scannez le code avec votre téléphone'],
   ['Enter your name or your unique code', 'Entrez votre nom ou votre code unique'],
   ['Share your photos and videos', 'Partagez vos photos et vidéos'],
 ];
 
-function drawPoster(canvas: HTMLCanvasElement, fonts: { display: string; sans: string }) {
+function drawPoster(canvas: HTMLCanvasElement, fonts: { display: string; sans: string }, photo: HTMLImageElement | null) {
   const ctx = canvas.getContext('2d')!;
   const text = (value: string, y: number, font: string, color = INK, x = W / 2, align: CanvasTextAlign = 'center') => {
     ctx.font = font;
@@ -53,7 +57,8 @@ function drawPoster(canvas: HTMLCanvasElement, fonts: { display: string; sans: s
   text('Partagez un Instant', 960, `600 120px ${fonts.display}`, GOLD);
 
   // The QR code, with its quiet zone, on white for the best contrast.
-  const qr = qrcode(0, 'Q');
+  // Version 6 is denser than this short address needs: that leaves spare error correction for the photo.
+  const qr = qrcode(6, 'H');
   qr.addData(TARGET_URL);
   qr.make();
   const count = qr.getModuleCount();
@@ -68,6 +73,26 @@ function drawPoster(canvas: HTMLCanvasElement, fonts: { display: string; sans: s
     for (let col = 0; col < count; col++) {
       if (qr.isDark(row, col)) ctx.fillRect(left + (col + 4) * cell, top + (row + 4) * cell, cell, cell);
     }
+  }
+  if (photo) {
+    const center = { x: left + box / 2, y: top + box / 2 };
+    const circle = (radius: number) => {
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+    };
+    const radius = (PHOTO_CELLS * cell) / 2;
+    ctx.fillStyle = '#FFFFFF';
+    circle(radius);
+    ctx.fill();
+    ctx.save();
+    circle(radius - 16);
+    ctx.clip();
+    ctx.drawImage(photo, center.x - radius, center.y - radius, radius * 2, radius * 2);
+    ctx.restore();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 6;
+    circle(radius - 16);
+    ctx.stroke();
   }
   text(TARGET_URL.replace(/^https:\/\//, ''), top + box + 125, `700 78px ${fonts.sans}`);
 
@@ -94,10 +119,14 @@ export default function QrPoster() {
     };
     const wanted = [`600 100px ${fonts.display}`, `500 60px ${fonts.sans}`, `600 60px ${fonts.sans}`, `700 60px ${fonts.sans}`];
     let cancelled = false;
-    // Canvas text doesn't wait for web fonts by itself.
-    Promise.allSettled(wanted.map((f) => document.fonts.load(f))).then(() => {
+    const photo = new Image();
+    photo.src = PHOTO_URL;
+    // Canvas text doesn't wait for web fonts by itself. Without the photo, the code is still worth printing.
+    const photoReady = photo.decode().then(() => photo, () => null);
+    const fontsReady = Promise.allSettled(wanted.map((f) => document.fonts.load(f)));
+    Promise.all([photoReady, fontsReady]).then(([loaded]) => {
       if (cancelled || !canvasRef.current) return;
-      drawPoster(canvasRef.current, fonts);
+      drawPoster(canvasRef.current, fonts, loaded);
       setReady(true);
     });
     return () => {
