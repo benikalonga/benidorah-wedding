@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import PageHeader from '@/components/admin/ui/PageHeader';
+import Button from '@/components/admin/ui/Button';
+import VenuePlan from '@/components/admin/VenuePlan';
 import Card from '@/components/admin/ui/Card';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { DonutChart, SimpleBarChart } from '@/components/admin/ui/charts';
-import { IconChevronLeft } from '@/components/admin/ui/icons';
+import { IconChevronLeft, IconTable } from '@/components/admin/ui/icons';
 
 interface Stats {
   guests: { total: number; groomSide: number; brideSide: number };
@@ -85,6 +87,7 @@ function ChartRow({ title, cards, chart }: { title: string; cards: ReactNode; ch
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [planFullScreen, setPlanFullScreen] = useState(false);
 
   useEffect(() => {
     fetch('/api/admin/stats')
@@ -94,7 +97,17 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Dashboard" subtitle="Click any figure or chart to jump to the filtered list behind it." />
+      <PageHeader
+        title="Dashboard"
+        subtitle="Click any figure or chart to jump to the filtered list behind it."
+        action={
+          <Button variant="gold" icon={<IconTable width={16} height={16} />} onClick={() => setPlanFullScreen(true)}>
+            Seating plan (3D + 2D)
+          </Button>
+        }
+      />
+
+      <VenuePlan fullScreen={planFullScreen} onFullScreen={setPlanFullScreen} />
 
       {!stats ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">

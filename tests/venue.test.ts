@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { buildVenue, type VenueGuest } from '@/lib/venue';
+
+const guest = (id: string, table: number, over: Partial<VenueGuest> = {}): VenueGuest => ({
+  id,
+  type: 'single',
+  fullName: id,
+  partnerName: null,
+  phoneNumber: '',
+  inviteCode: '',
+  guestSide: 'groom',
+  tableId: `t${table}`,
+  presentAt: null,
+  rsvp: { attending: 'yes', allergyComment: null },
+  ...over,
+});
+const tables = [1, 2, 14].map((n) => ({ id: `t${n}`, tableNumber: n }));
+
+describe('Admin venue plan', () => {
+  it('puts a name on every chair, both people of a couple included', () => {
+    const { occupants } = buildVenue(tables, [
+      guest('Cleo', 2),
+      guest('Anna', 1, { type: 'couple', partnerName: 'Ben' }),
+      guest('Dan', 1, { type: 'couple' }),
+    ]);
+    expect(occupants.map((o) => [o.seat, o.table, o.name])).toEqual([
+      [1, 1, 'Anna'],
+      [2, 1, 'Ben'],
+      [3, 1, 'Dan'],
+      [4, 1, 'Partner of Dan'],
+      [5, 2, 'Cleo'],
+    ]);
+  });
+
+  it('lists apart the people who cannot be drawn on it', () => {
+    const { occupants, offPlan, presentWithoutSeat } = buildVenue(tables, [
+      guest('Far', 14),
+      guest('Walk-in', 1, { rsvp: null, presentAt: '2026-12-23T12:00:00Z' }),
+      guest('Absent', 1, { rsvp: null }),
+    ]);
+    expect(occupants).toEqual([]);
+    expect(offPlan.map((o) => o.name)).toEqual(['Far']);
+    expect(presentWithoutSeat.map((g) => g.id)).toEqual(['Walk-in']);
+  });
+});

@@ -36,11 +36,17 @@ const WALL_HEIGHT = 3.2;
 /** How the camera moves: behind the walkers, above the whole room, or wherever the guest dragged it. */
 export type CameraMode = 'follow' | 'overview' | 'free';
 
+export interface RoomLabels {
+  entrance: string;
+  couple: string;
+  dj: string;
+}
+
 export interface SeatSceneOptions {
   plan: SeatPlan;
   /** `still` draws a motionless picture of the seat; `walk` the animated way there. */
   mode: 'still' | 'walk';
-  labels: { entrance: string; couple: string; dj: string };
+  labels: RoomLabels;
   reducedMotion: boolean;
   /** The guest took hold of the camera. */
   onDrag?: () => void;
@@ -54,16 +60,12 @@ export interface SeatScene {
 
 // The middle of the venue is the middle of the 3D world.
 const CENTER = { x: 461, y: 594 };
-const world = (p: Point, height = 0) => new THREE.Vector3((p.x - CENTER.x) * M, height, (p.y - CENTER.y) * M);
-const middle = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-const angleOf = (direction: Point) => Math.atan2(direction.x, direction.y);
+export const world = (p: Point, height = 0) => new THREE.Vector3((p.x - CENTER.x) * M, height, (p.y - CENTER.y) * M);
+export const middle = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+export const angleOf = (direction: Point) => Math.atan2(direction.x, direction.y);
 
-export function createSeatScene(container: HTMLElement, options: SeatSceneOptions): SeatScene {
-  const { plan, mode, labels, reducedMotion, onDrag } = options;
-  const located = locateSeat(plan)!;
-  const { route, chairs } = located;
-  const font = getComputedStyle(document.body).fontFamily;
-
+/** The renderer, an empty lit scene and how to take them down again. */
+export function createStage(container: HTMLElement) {
   // Throws when the device has no WebGL; the caller then shows the 2D plan.
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -90,8 +92,54 @@ export function createSeatScene(container: HTMLElement, options: SeatSceneOption
   sun.shadow.bias = -0.0006;
   scene.add(sun);
 
+  return {
+    renderer,
+    scene,
+    canvas,
+    dispose() {
+      scene.traverse((object) => {
+        const { geometry, material } = object as THREE.Mesh;
+        geometry?.dispose();
+        for (const m of [material ?? []].flat() as (THREE.Material & { map?: THREE.Texture | null })[]) {
+          m.map?.dispose();
+          m.dispose();
+        }
+      });
+      sun.shadow.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+  };
+}
+
+/** Far enough back to fit the whole venue, whatever the screen's shape. */
+export function overview(camera: THREE.PerspectiveCamera) {
+  const halfHeight = THREE.MathUtils.degToRad(camera.fov / 2);
+  const halfWidth = Math.atan(Math.tan(halfHeight) * camera.aspect);
+  const away = Math.min(33, Math.max(13.2 / Math.tan(halfHeight), 6.2 / Math.tan(halfWidth)));
+  return { position: new THREE.Vector3(0, away * 0.86, away * 0.51), target: new THREE.Vector3(0, 0, 0.9) };
+}
+
+export function createSeatScene(container: HTMLElement, options: SeatSceneOptions): SeatScene {
+  const { plan, mode, labels, reducedMotion, onDrag } = options;
+  const located = locateSeat(plan)!;
+  const { route, chairs } = located;
+  const font = getComputedStyle(document.body).fontFamily;
+
+  const { renderer, scene, canvas, dispose: disposeStage } = createStage(container);
+
   const walls = addRooms(scene, font, labels);
-  const ownSign = addTables(scene, plan, new Set(plan.mine!.seats), font, labels.couple);
+  const mine = new Set(plan.mine!.seats);
+  const { places, signs } = addTables(scene, plan, font, labels.couple);
+  const ownSign = signs.get(located.table.number);
+  const chairsOf = (own: boolean) => places.filter((p) => mine.has(p.seat) === own).map((p) => p.chair);
+  addChairs(scene, chairsOf(false), new THREE.MeshStandardMaterial({ color: 0x8d8894, roughness: 0.6 }));
+  addChairs(
+    scene,
+    chairsOf(true),
+    new THREE.MeshStandardMaterial({ color: 0xe0a526, roughness: 0.45, emissive: 0xc07d10, emissiveIntensity: 0.55 }),
+  );
 
   /* The guest's own place: a lit chair under a beam of light, with its number above. */
   const seatCenter = chairs.reduce((sum, c) => sum.add(world(c)), new THREE.Vector3()).divideScalar(chairs.length);
@@ -140,19 +188,11 @@ export function createSeatScene(container: HTMLElement, options: SeatSceneOption
     target: seatCenter.clone().addScaledVector(behind, -0.35).setY(0.75),
   };
 
-  /** Far enough back to fit the whole venue, whatever the screen's shape. */
-  function overview() {
-    const halfHeight = THREE.MathUtils.degToRad(camera.fov / 2);
-    const halfWidth = Math.atan(Math.tan(halfHeight) * camera.aspect);
-    const away = Math.min(33, Math.max(13.2 / Math.tan(halfHeight), 6.2 / Math.tan(halfWidth)));
-    return { position: new THREE.Vector3(0, away * 0.86, away * 0.51), target: new THREE.Vector3(0, 0, 0.9) };
-  }
-
   let cameraMode: CameraMode = mode === 'still' ? 'free' : 'follow';
   let progress = 0;
 
   function cameraGoal() {
-    if (cameraMode === 'overview') return overview();
+    if (cameraMode === 'overview') return overview(camera);
     if (progress > 0.96) return seatView;
     const { point, heading } = alongRoute(route, progress);
     const ahead = new THREE.Vector3(heading.x, 0, heading.y);
@@ -167,7 +207,7 @@ export function createSeatScene(container: HTMLElement, options: SeatSceneOption
   function clearTheView() {
     const near = camera.position.distanceTo(controls.target) < 7;
     if (ownSign) ownSign.visible = camera.position.distanceTo(ownSign.position) > 6;
-    for (const wall of walls) wall.group.visible = !(near && crosses(wall, camera.position, controls.target));
+    hideWalls(walls, near, camera.position, controls.target);
   }
 
   function placeCamera(ease: number) {
@@ -273,25 +313,14 @@ export function createSeatScene(container: HTMLElement, options: SeatSceneOption
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
-      scene.traverse((object) => {
-        const { geometry, material } = object as THREE.Mesh;
-        geometry?.dispose();
-        for (const m of [material ?? []].flat() as (THREE.Material & { map?: THREE.Texture | null })[]) {
-          m.map?.dispose();
-          m.dispose();
-        }
-      });
-      sun.shadow.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      canvas.remove();
+      disposeStage();
     },
   };
 }
 
 /* -------------------------------------------------------------------- rooms */
 
-interface Wall {
+export interface Wall {
   group: THREE.Group;
   from: THREE.Vector3;
   to: THREE.Vector3;
@@ -305,7 +334,12 @@ function crosses(wall: Wall, a: THREE.Vector3, b: THREE.Vector3): boolean {
   );
 }
 
-function addRooms(scene: THREE.Scene, font: string, labels: SeatSceneOptions['labels']): Wall[] {
+/** Up close, the wall we look in through is left out. */
+export function hideWalls(walls: Wall[], near: boolean, from: THREE.Vector3, to: THREE.Vector3) {
+  for (const wall of walls) wall.group.visible = !(near && crosses(wall, from, to));
+}
+
+export function addRooms(scene: THREE.Scene, font: string, labels: RoomLabels): Wall[] {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ color: 0x1d2420, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.03;
@@ -431,7 +465,15 @@ function addRooms(scene: THREE.Scene, font: string, labels: SeatSceneOptions['la
 
 /* ------------------------------------------------------------------- tables */
 
-function addTables(scene: THREE.Scene, plan: SeatPlan, mine: Set<number>, font: string, coupleName: string): THREE.Sprite | null {
+/** A chair in the room; seat 0 is the couple's own. */
+export interface Place {
+  chair: Chair;
+  seat: number;
+}
+
+/** Every table with its number; the chairs are only listed, for `addChairs`. */
+export function addTables(scene: THREE.Scene, plan: SeatPlan, font: string, coupleName: string) {
+  const mine = new Set(plan.mine?.seats);
   const cloth = new THREE.MeshStandardMaterial({ color: IVORY, roughness: 0.9 });
   const gold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.5 });
   const flame = new THREE.MeshBasicMaterial({ color: 0xffd27a });
@@ -459,18 +501,19 @@ function addTables(scene: THREE.Scene, plan: SeatPlan, mine: Set<number>, font: 
       fire.position.copy(base).y += 0.2;
       scene.add(stick, fire);
     }
+    return body;
   }
 
-  let ownSign: THREE.Sprite | null = null;
-  const others: Chair[] = [];
-  const own: Chair[] = [];
+  const places: Place[] = [];
+  const signs = new Map<number, THREE.Sprite>();
+  const bodies = new Map<THREE.Object3D, number>();
   for (const table of plan.tables) {
     const spot = TABLE_SPOTS[table.number];
     if (!spot) continue;
     const isMine = table.number === plan.mine?.table;
     const c = middle(spot);
     const away = spot.turned ? { x: 0, y: 19 } : { x: 19, y: 0 };
-    addTable(spot, tableTexture(table, spot, mine, font), [
+    const body = addTable(spot, tableTexture(table, spot, mine, font), [
       { x: c.x - away.x, y: c.y - away.y },
       { x: c.x + away.x, y: c.y + away.y },
     ]);
@@ -481,9 +524,10 @@ function addTables(scene: THREE.Scene, plan: SeatPlan, mine: Set<number>, font: 
     });
     sign.position.copy(world(c, isMine ? 2.15 : 1.5));
     scene.add(sign);
-    if (isMine) ownSign = sign;
+    signs.set(table.number, sign);
+    bodies.set(body, table.number);
     for (let i = 0; i < table.seats; i++) {
-      (mine.has(table.firstSeat + i) ? own : others).push(chairAt(spot, i, table.seats));
+      places.push({ chair: chairAt(spot, i, table.seats), seat: table.firstSeat + i });
     }
   }
 
@@ -498,26 +542,24 @@ function addTables(scene: THREE.Scene, plan: SeatPlan, mine: Set<number>, font: 
   coupleSign.position.copy(world(middle(COUPLE_TABLE), 1.75));
   scene.add(runner, coupleSign);
   for (const x of [COUPLE_TABLE.x + 42, COUPLE_TABLE.x + 78]) {
-    others.push({ x, y: COUPLE_TABLE.y - 6, facing: { x: 0, y: 1 }, edge: 'back' });
+    places.push({ chair: { x, y: COUPLE_TABLE.y - 6, facing: { x: 0, y: 1 }, edge: 'back' }, seat: 0 });
   }
 
-  const chair = chairGeometry();
-  const addChairs = (list: Chair[], material: THREE.Material) => {
-    if (!list.length) return;
-    const mesh = new THREE.InstancedMesh(chair, material, list.length);
-    const at = new THREE.Object3D();
-    list.forEach((c, i) => {
-      at.position.copy(world(c));
-      at.rotation.y = angleOf(c.facing);
-      at.updateMatrix();
-      mesh.setMatrixAt(i, at.matrix);
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
-  };
-  addChairs(others, new THREE.MeshStandardMaterial({ color: 0x8d8894, roughness: 0.6 }));
-  addChairs(own, new THREE.MeshStandardMaterial({ color: 0xe0a526, roughness: 0.45, emissive: 0xc07d10, emissiveIntensity: 0.55 }));
-  return ownSign;
+  return { places, signs, bodies };
+}
+
+export function addChairs(scene: THREE.Scene, list: Chair[], material: THREE.Material) {
+  const mesh = new THREE.InstancedMesh(chairGeometry(), material, list.length);
+  const at = new THREE.Object3D();
+  list.forEach((c, i) => {
+    at.position.copy(world(c));
+    at.rotation.y = angleOf(c.facing);
+    at.updateMatrix();
+    mesh.setMatrixAt(i, at.matrix);
+  });
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
 }
 
 /** A banquet chair facing +z, its seat centred on the origin. */
@@ -714,7 +756,7 @@ function glowTexture() {
 }
 
 /** A rounded tag that always faces the camera. `height` is in metres. */
-function label(text: string, font: string, { fill, color, height }: { fill: string; color: string; height: number }) {
+export function label(text: string, font: string, { fill, color, height }: { fill: string; color: string; height: number }) {
   const { canvas, ctx } = sheet(1, 1);
   const face = `700 64px ${font}`;
   ctx.font = face;

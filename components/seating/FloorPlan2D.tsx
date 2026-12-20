@@ -17,7 +17,7 @@ import {
 import { useLocale } from '../LocaleProvider';
 
 const GOLD = '#D4B876';
-const VIEW = { x: 255, y: 103, w: 412, h: 1029 };
+export const VIEW = { x: 255, y: 103, w: 412, h: 1029 };
 
 const pointsToPath = (points: { x: number; y: number }[]) =>
   points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
@@ -51,27 +51,10 @@ const Rooms = memo(function Rooms({ plan }: { plan: SeatPlan }) {
   const { t } = useLocale();
   const located = locateSeat(plan)!;
   const mine = new Set(plan.mine?.seats);
-  const right = (r: { x: number; w: number }) => r.x + r.w;
 
   return (
     <>
-      <path
-        d={`M${OPENING.x1} ${BIG_ROOM.y + BIG_ROOM.h}H${BIG_ROOM.x}V${BIG_ROOM.y}H${right(BIG_ROOM)}V${BIG_ROOM.y + BIG_ROOM.h}H${OPENING.x2}
-            M${SMALL_ROOM.x} ${SMALL_ROOM.y}V${ENTRANCE.y}H${ENTRANCE.x1}M${ENTRANCE.x2} ${ENTRANCE.y}H${right(SMALL_ROOM)}V${SMALL_ROOM.y}`}
-        fill="none"
-        stroke="#F5F2EA"
-        strokeWidth="5"
-        strokeLinecap="square"
-      />
-
-      <rect {...box(COUPLE_TABLE)} rx="4" fill={GOLD} />
-      <text x={COUPLE_TABLE.x + COUPLE_TABLE.w / 2} y={COUPLE_TABLE.y + 38} textAnchor="middle" fontSize="14" fontWeight="700" fill="#111014">
-        {t('seating.couple')}
-      </text>
-      <rect {...box(DJ_AREA)} rx="4" fill="#3a3842" />
-      <text x={DJ_AREA.x + DJ_AREA.w / 2} y={DJ_AREA.y + 25} textAnchor="middle" fontSize="13" fill="#F5F2EA">
-        {t('seating.dj')}
-      </text>
+      <RoomOutline couple={t('seating.couple')} dj={t('seating.dj')} />
 
       <path d={pointsToPath(located.route.points)} fill="none" stroke={GOLD} strokeOpacity="0.28" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       <path d={pointsToPath(located.route.points)} fill="none" stroke={GOLD} strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" strokeLinejoin="round" />
@@ -118,6 +101,32 @@ const Rooms = memo(function Rooms({ plan }: { plan: SeatPlan }) {
   );
 });
 
-function box({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+/** The walls, the couple's table and the DJ. */
+export function RoomOutline({ couple, dj }: { couple: string; dj: string }) {
+  const right = (r: { x: number; w: number }) => r.x + r.w;
+  return (
+    <>
+      <path
+        d={`M${OPENING.x1} ${BIG_ROOM.y + BIG_ROOM.h}H${BIG_ROOM.x}V${BIG_ROOM.y}H${right(BIG_ROOM)}V${BIG_ROOM.y + BIG_ROOM.h}H${OPENING.x2}
+            M${SMALL_ROOM.x} ${SMALL_ROOM.y}V${ENTRANCE.y}H${ENTRANCE.x1}M${ENTRANCE.x2} ${ENTRANCE.y}H${right(SMALL_ROOM)}V${SMALL_ROOM.y}`}
+        fill="none"
+        stroke="#F5F2EA"
+        strokeWidth="5"
+        strokeLinecap="square"
+      />
+
+      <rect {...box(COUPLE_TABLE)} rx="4" fill={GOLD} />
+      <text x={COUPLE_TABLE.x + COUPLE_TABLE.w / 2} y={COUPLE_TABLE.y + 38} textAnchor="middle" fontSize="14" fontWeight="700" fill="#111014">
+        {couple}
+      </text>
+      <rect {...box(DJ_AREA)} rx="4" fill="#3a3842" />
+      <text x={DJ_AREA.x + DJ_AREA.w / 2} y={DJ_AREA.y + 25} textAnchor="middle" fontSize="13" fill="#F5F2EA">
+        {dj}
+      </text>
+    </>
+  );
+}
+
+export function box({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   return { x, y, width: w, height: h };
 }
