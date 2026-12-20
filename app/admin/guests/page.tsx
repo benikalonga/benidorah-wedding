@@ -83,6 +83,7 @@ function GuestsPageInner() {
     "all",
   );
   const [tableFilter, setTableFilter] = useState<"all" | string>("all");
+  const [movingIds, setMovingIds] = useState<string[]>([]);
 
   async function load() {
     const [g, t] = await Promise.all([
@@ -209,6 +210,38 @@ function GuestsPageInner() {
     }
   }
 
+  async function moveToTable(g: GuestRow, tableId: string, undoable = true) {
+    const table = tables.find((t) => t.id === tableId);
+    if (!table) return;
+    setMovingIds((ids) => [...ids, g.id]);
+    try {
+      const res = await fetch(`/api/admin/guests/${g.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId }),
+      });
+      if (!res.ok) throw new Error();
+      setGuests(
+        (list) =>
+          list &&
+          list.map((x) =>
+            x.id === g.id
+              ? { ...x, tableId, table: { tableNumber: table.tableNumber } }
+              : x,
+          ),
+      );
+      toast.success(`${g.fullName} moved to Table ${table.tableNumber}`, {
+        action: undoable
+          ? { label: "Undo", onClick: () => moveToTable(g, g.tableId, false) }
+          : undefined,
+      });
+    } catch {
+      toast.error(`Couldn't move ${g.fullName}. Please try again.`);
+    } finally {
+      setMovingIds((ids) => ids.filter((id) => id !== g.id));
+    }
+  }
+
   async function handleDelete(g: GuestRow) {
     const ok = await confirm({
       title: `Delete ${g.fullName}?`,
@@ -241,6 +274,27 @@ function GuestsPageInner() {
       return;
     }
     load();
+  }
+
+  // Called as a function, not rendered as <TableSelect>: a component defined
+  // in here would be remounted on every render, closing an open dropdown.
+  function tableSelect(g: GuestRow) {
+    return (
+      <Select
+        aria-label={`Table for ${g.fullName}`}
+        title="Change table"
+        value={g.tableId}
+        disabled={movingIds.includes(g.id)}
+        onChange={(e) => moveToTable(g, e.target.value)}
+        className="w-auto min-w-[7rem] cursor-pointer"
+      >
+        {tables.map((t) => (
+          <option key={t.id} value={t.id}>
+            Table {t.tableNumber}
+          </option>
+        ))}
+      </Select>
+    );
   }
 
   function GuestActions({ g }: { g: GuestRow }) {
@@ -438,9 +492,7 @@ function GuestsPageInner() {
                         {g.guestSide}
                       </Badge>
                     </Td>
-                    <Td className="text-charcoal/70">
-                      Table {g.table?.tableNumber}
-                    </Td>
+                    <Td>{tableSelect(g)}</Td>
                     <Td>
                       {g.inviteSentAt ? (
                         <Badge tone="green">
@@ -476,11 +528,11 @@ function GuestsPageInner() {
                     {g.phoneNumber} · <span className="font-mono">{g.inviteCode}</span>
                   </p>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <Badge tone={g.guestSide === "groom" ? "blue" : "gold"}>
                     {g.guestSide}
                   </Badge>
-                  <Badge tone="neutral">Table {g.table?.tableNumber}</Badge>
+                  {tableSelect(g)}
                   {g.inviteSentAt && (
                     <Badge tone="green">
                       Invitation sent {new Date(g.inviteSentAt).toLocaleDateString()}
