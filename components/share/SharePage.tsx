@@ -1,16 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import LocaleToggle from '../LocaleToggle';
 import CheckInButton from '../CheckInButton';
+import GuestMenu from '../GuestMenu';
 import MySeat from '../seating/MySeat';
+import { seatsLabel, tableLabel } from '../seating/seatText';
 import { useLocale } from '../LocaleProvider';
 import { useActivityLog } from '../ActivityLogProvider';
 import type { CheckInWindow } from '@/lib/checkIn';
 import { dateLocaleTag } from '@/lib/i18n';
 import type { SharedMoment } from '@/lib/momentGroups';
-import type { SeatPlan } from '@/lib/seating';
+import { locateSeat, type SeatPlan } from '@/lib/seating';
 import FindInvitation from './FindInvitation';
 import MomentsBoard from './MomentsBoard';
 
@@ -20,7 +22,7 @@ export interface ShareGuest {
   present: boolean;
 }
 
-/** Once the admin's opening date has passed, three steps: who are you → are you here → share. */
+/** Once the admin's opening date has passed: who are you → are you here → your seat and the photos. */
 export default function SharePage({
   window,
   opensAt,
@@ -54,28 +56,48 @@ export default function SharePage({
     router.refresh();
   }
 
+  const ready = !!guest?.present && window !== 'early';
+  const step = window === 'open' && !ready ? (guest ? 2 : 1) : null;
+  const inGallery = useInGallery(ready);
+
   return (
     <main className="min-h-screen">
       <header className="flex items-center justify-between px-5 py-5 sm:px-8">
-        <a href="/" className="display-huge text-2xl text-onyx">
+        <a href="/share" className="display-huge text-2xl text-onyx">
           B<span className="text-champagne-gold">&amp;</span>D
         </a>
         <LocaleToggle />
       </header>
 
-      <div className="mx-auto max-w-5xl px-5 pb-20 pt-6 sm:px-8">
+      <div className={`mx-auto max-w-5xl px-5 pt-4 sm:px-8 ${ready ? 'pb-32' : 'pb-20'}`}>
         <div className="text-center">
-          <p className="eyebrow text-champagne-gold">{t('shareMoment.eyebrow')}</p>
-          <h1 className="section-title mt-3 text-4xl text-onyx sm:text-5xl">{t('shareMoment.title')}</h1>
+          <h1 className="section-title text-4xl text-onyx sm:text-5xl">
+            {guest ? t('guide.helloTitle').replace('{name}', guest.name) : t('guide.title')}
+          </h1>
           {guest && (
-            <p className="mt-4 text-sm text-charcoal/70">
-              {t('share.hello').replace('{name}', guest.name)}{' '}
-              <button type="button" onClick={handleSwitchGuest} className="underline underline-offset-4 hover:text-onyx">
-                {t('share.notYou')}
-              </button>
-            </p>
+            <button
+              type="button"
+              onClick={handleSwitchGuest}
+              className="mt-1 min-h-11 px-4 text-sm text-charcoal/80 underline underline-offset-4 hover:text-onyx"
+            >
+              {t('share.notYou')}
+            </button>
           )}
+          {step === 1 && <p className="mx-auto mt-3 max-w-md text-base text-charcoal/80">{t('guide.intro')}</p>}
+          {ready && <p className="mx-auto mt-1 max-w-md text-base text-charcoal/80">{t('guide.ready')}</p>}
         </div>
+
+        {step && (
+          <div className="mx-auto mt-8 max-w-md text-center">
+            <div className="mx-auto flex max-w-40 gap-2" aria-hidden>
+              {[1, 2].map((n) => (
+                <span key={n} className={`h-1 flex-1 ${n <= step ? 'bg-champagne-gold' : 'bg-charcoal/15'}`} />
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-charcoal/80">{t('guide.step').replace('{step}', String(step))}</p>
+            <h2 className="section-title mt-1 text-2xl text-onyx">{t(step === 1 ? 'guide.findTitle' : 'guide.presentTitle')}</h2>
+          </div>
+        )}
 
         {window === 'early' ? (
           <p className="hairline-gold mx-auto mt-10 max-w-md p-8 text-center text-sm text-charcoal/70">
@@ -91,8 +113,8 @@ export default function SharePage({
         ) : !guest ? (
           <FindInvitation onFound={() => router.refresh()} />
         ) : !guest.present ? (
-          <div className="hairline-gold mx-auto mt-10 flex max-w-md flex-col items-center gap-6 p-8 text-center">
-            <p className="text-sm text-charcoal/70">{t(window === 'over' ? 'checkIn.over' : 'share.checkInFirst')}</p>
+          <div className="hairline-gold mx-auto mt-6 flex max-w-md flex-col items-center gap-6 p-8 text-center">
+            <p className="text-base text-charcoal/80">{t(window === 'over' ? 'checkIn.over' : 'guide.present')}</p>
             {window === 'open' && (
               <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={handlePresent} />
             )}
@@ -100,21 +122,59 @@ export default function SharePage({
         ) : (
           <>
             {seatPlan && (
-              <div className="mt-6 text-center">
-                <MySeat
-                  key={guest.groupKey}
-                  plan={seatPlan}
-                  directionsHref="/share/seat"
-                  justCheckedIn={justCheckedIn}
-                  visitKey={guest.groupKey}
-                  className="btn-primary min-h-12 px-8 text-sm"
-                />
-              </div>
+              <section className="mx-auto mt-6 max-w-xl bg-onyx p-6 text-center text-ivory sm:p-8">
+                <h2 className="section-title text-2xl">
+                  {seatPlan.mine ? `${tableLabel(t, seatPlan.mine.table)}, ${seatsLabel(t, seatPlan.mine).toLowerCase()}` : t('guide.mySeat')}
+                </h2>
+                {!seatPlan.mine && <p className="mt-2 text-sm text-ivory/80">{t('seating.noSeat')}</p>}
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  {locateSeat(seatPlan) && (
+                    <a
+                      href="/share/seat"
+                      onClick={() => logAction('seat_directions_open')}
+                      className="btn-gold flex min-h-12 items-center justify-center px-6 text-base"
+                    >
+                      {t('seating.directMe')}
+                    </a>
+                  )}
+                  <MySeat
+                    key={guest.groupKey}
+                    plan={seatPlan}
+                    directionsHref="/share/seat"
+                    shareHref="/share"
+                    justCheckedIn={justCheckedIn}
+                    visitKey={guest.groupKey}
+                    className={`min-h-12 border border-ivory/40 px-6 text-base font-semibold hover:border-champagne-gold-light hover:text-champagne-gold-light ${seatPlan.mine ? '' : 'hidden'}`}
+                  />
+                </div>
+              </section>
             )}
             <MomentsBoard key={guest.groupKey} ownKey={guest.groupKey} initialMoments={moments} />
+            <p className="mt-14 text-center">
+              <a href="/" className="inline-flex min-h-11 items-center text-sm text-charcoal/80 underline underline-offset-4 hover:text-onyx">
+                {t('guide.website')}
+              </a>
+            </p>
           </>
         )}
       </div>
+      {ready && <GuestMenu seatHref="/share/seat" shareHref="/share" active={inGallery ? 'gallery' : 'photos'} />}
     </main>
   );
+}
+
+/** Whether the guest has scrolled down to everyone's photos. */
+function useInGallery(enabled: boolean): boolean {
+  const [inGallery, setInGallery] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const check = () => {
+      const top = document.getElementById('gallery')?.getBoundingClientRect().top ?? Infinity;
+      setInGallery(top < window.innerHeight * 0.4);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, [enabled]);
+  return inGallery;
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
 
-export default function InstallPrompt() {
+export default function InstallPrompt({ aboveMenu = false }: { aboveMenu?: boolean }) {
   const { t } = useLocale();
   const { logAction } = useActivityLog();
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -22,7 +22,7 @@ export default function InstallPrompt() {
   if (!deferredPrompt || dismissed) return null;
 
   return (
-    <div className="hairline-gold fixed inset-x-4 bottom-4 z-50 flex items-center justify-between gap-4 bg-onyx px-5 py-4 text-ivory sm:inset-x-auto sm:right-4 sm:w-96">
+    <div className={`hairline-gold fixed inset-x-4 z-50 flex items-center justify-between gap-4 bg-onyx px-5 py-4 text-ivory sm:inset-x-auto sm:right-4 sm:w-96 ${aboveMenu ? 'bottom-24' : 'bottom-4'}`}>
       <p className="text-sm">{t('installPrompt.message')}</p>
       <div className="flex shrink-0 gap-3">
         <button

@@ -34,6 +34,10 @@ describe('Guest check-in', () => {
     expect(checkInSchema.safeParse({ guestId, position: {} }).success).toBe(false);
   });
 
+  it('lets a guest whose phone shares no location confirm they are here', () => {
+    expect(checkInSchema.safeParse({ force: true }).success).toBe(true);
+  });
+
   it('follows the opening date the admin sets, in South African time', () => {
     const opensAt = fromVenueTime('2026-12-18T09:30');
     expect(opensAt).toBe('2026-12-18T07:30:00.000Z');

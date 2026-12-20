@@ -75,10 +75,10 @@ export default function FindInvitation({ onFound }: { onFound: () => void }) {
   }
 
   return (
-    <div className="hairline-gold mx-auto mt-10 max-w-md p-8">
+    <div className="hairline-gold mx-auto mt-6 max-w-md p-6 sm:p-8">
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <label className="block text-center">
-          <span className="text-sm text-charcoal/70">{t('share.findLabel')}</span>
+          <span className="text-sm text-charcoal/80">{t('share.findLabel')}</span>
           <input
             type="text"
             autoComplete="off"

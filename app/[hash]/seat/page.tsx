@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import DirectionsShell from '@/components/seating/DirectionsShell';
 import { prisma } from '@/lib/db';
 import { getSeatPlan } from '@/lib/seatPlan';
-import { locateSeat } from '@/lib/seating';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Your seat — Beni & Dorah' };
@@ -17,6 +16,5 @@ export default async function Page({ params }: { params: { hash: string } }) {
   });
   if (!guest?.presentAt) redirect(home);
   const plan = await getSeatPlan(guest.id);
-  if (!locateSeat(plan)) redirect(home);
-  return <DirectionsShell plan={plan} backHref={home} guestId={guest.id} />;
+  return <DirectionsShell plan={plan} seatHref={`${home}/seat`} shareHref={`${home}/share`} guestId={guest.id} />;
 }

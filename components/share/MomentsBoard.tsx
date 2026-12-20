@@ -25,7 +25,8 @@ export default function MomentsBoard({ ownKey, initialMoments }: { ownKey: strin
     <>
       <MomentPicker onShared={add} />
 
-      <section className="mt-14">
+      {/* Tall enough to scroll to the top of the screen even with no photos yet. */}
+      <section id="gallery" className="mt-14 min-h-[75dvh] scroll-mt-6">
         <h2 className="section-title text-center text-2xl text-onyx sm:text-3xl">{t('share.galleryTitle')}</h2>
         {!groups.length && <p className="mt-4 text-center text-sm text-charcoal/60">{t('share.galleryEmpty')}</p>}
         <MomentGroups groups={groups} ownKey={ownKey} onDeleted={remove} />

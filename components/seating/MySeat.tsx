@@ -13,17 +13,20 @@ const SHOWN_KEY = 'benidorah-seat-shown';
 
 /**
  * "See my seat" and its popup: the guest's table and seat numbers, a still 3D
- * picture of their place, and "Direct Me" to the animated way there.
+ * picture of their place, then the two things to do next: "Direct Me" to the
+ * animated way there, or sharing photos.
  */
 export default function MySeat({
   plan,
   directionsHref,
+  shareHref,
   justCheckedIn,
   visitKey,
   className,
 }: {
   plan: SeatPlan;
   directionsHref: string;
+  shareHref: string;
   /** Opens by itself. */
   justCheckedIn: boolean;
   /** Also opens by itself once per visit; this tells guests sharing a phone apart. */
@@ -42,7 +45,8 @@ export default function MySeat({
         // Coming back from the directions shouldn't show it again.
         const shown = sessionStorage.getItem(SHOWN_KEY) === visitKey;
         sessionStorage.setItem(SHOWN_KEY, visitKey);
-        if (shown && !justCheckedIn) return;
+        // Nor should it cover the photos when they were asked for.
+        if (!justCheckedIn && (shown || window.location.hash)) return;
       } catch {
         // No storage: it just opens each time.
       }
@@ -71,6 +75,10 @@ export default function MySeat({
           <RadixDialog.Overlay className="fixed inset-0 z-[70] bg-onyx/70 backdrop-blur-sm" />
           <RadixDialog.Content
             aria-describedby={mine ? undefined : 'no-seat'}
+            onCloseAutoFocus={(e) => {
+              // Going to the photos: don't jump back up to the button.
+              if (window.location.hash === '#photos') e.preventDefault();
+            }}
             className="fixed left-1/2 top-1/2 z-[70] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto bg-ivory text-center shadow-xl"
           >
             {mine ? (
@@ -83,7 +91,7 @@ export default function MySeat({
                   <p className="mt-1 text-lg text-onyx">{tableLabel(t, mine.table)}</p>
                 </div>
                 {onPlan && (
-                  <div className="relative h-[44dvh] min-h-56 w-full shrink-0 bg-onyx">
+                  <div className="relative h-[36dvh] min-h-48 w-full shrink-0 bg-onyx">
                     {no3d ? (
                       <FloorPlan2D plan={plan} progress={0} />
                     ) : (
@@ -111,6 +119,17 @@ export default function MySeat({
                   {t('seating.directMe')}
                 </a>
               )}
+              <a
+                href={`${shareHref}#photos`}
+                onClick={() => {
+                  logAction('seat_to_photos');
+                  setOpen(false);
+                }}
+                className="btn-primary flex min-h-12 items-center justify-center px-6 text-base"
+              >
+                {t('guide.shareTitle')}
+              </a>
+              {onPlan && <p className="mt-1 text-sm text-charcoal/80">{t('guide.popupHint')}</p>}
               <RadixDialog.Close className="min-h-11 px-6 text-sm text-charcoal/80 underline underline-offset-4 hover:text-onyx">
                 {t('seating.close')}
               </RadixDialog.Close>

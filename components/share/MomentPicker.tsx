@@ -119,7 +119,8 @@ export default function MomentPicker({ onShared }: { onShared: (moment: SharedMo
 
   return (
     <section
-      className={`hairline-gold mx-auto mt-10 max-w-xl p-6 transition-colors sm:p-8 ${dragging ? 'bg-champagne-gold/10' : ''}`}
+      id="photos"
+      className={`hairline-gold mx-auto mt-8 scroll-mt-6 max-w-xl p-6 transition-colors sm:p-8 ${dragging ? 'bg-champagne-gold/10' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         if (!sending) setDragging(true);
@@ -134,7 +135,8 @@ export default function MomentPicker({ onShared }: { onShared: (moment: SharedMo
       <input ref={libraryRef} {...inputProps} accept="image/*,video/*" multiple />
       <input ref={cameraRef} {...inputProps} accept="image/*" capture="environment" />
 
-      <p className="text-center text-sm text-charcoal/70">{t('share.pickerHint')}</p>
+      <h2 className="section-title text-center text-2xl text-onyx">{t('guide.shareTitle')}</h2>
+      <p className="mt-3 text-center text-sm text-charcoal/80">{t('share.pickerHint')}</p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button

@@ -32,10 +32,11 @@ export async function POST(req: NextRequest) {
   const { window, requireVenue, venue } = await getCheckInSettings();
   if (window !== 'open') return NextResponse.json({ error: window }, { status: 403 });
 
-  if (requireVenue) {
+  // A guest who confirmed they are here is believed: some phones never share their location.
+  if (requireVenue && !force) {
     if (!position) return NextResponse.json({ error: 'location_needed' }, { status: 403 });
     const km = distanceKm(position, venue);
-    if (!isAtVenue(km) && !force) {
+    if (!isAtVenue(km)) {
       return NextResponse.json({ error: 'too_far', distanceKm: Math.round(km * 10) / 10 }, { status: 403 });
     }
   }

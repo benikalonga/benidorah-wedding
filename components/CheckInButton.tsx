@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLocale } from './LocaleProvider';
 import { useActivityLog } from './ActivityLogProvider';
@@ -11,14 +12,29 @@ import MySeat from './seating/MySeat';
 // Beyond this the phone is only sharing a rough area ("Precise Location" off).
 const ROUGH_LOCATION_METERS = 1500;
 
-function getPosition(): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) =>
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 20_000,
-      maximumAge: 60_000,
-    }),
-  );
+const PERMISSION_DENIED = 1;
+
+function locate(options: PositionOptions): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
+}
+
+/** GPS first; indoors it often finds nothing, so then a rougher position from Wi-Fi or the network. */
+async function getPosition(): Promise<GeolocationPosition> {
+  try {
+    return await locate({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 });
+  } catch (err) {
+    if ((err as GeolocationPositionError).code === PERMISSION_DENIED) throw err;
+    return locate({ enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 });
+  }
+}
+
+/** Safari refuses without asking once location is off for it, so say exactly where to turn it on. */
+function deniedKey(): string {
+  const ua = navigator.userAgent;
+  if (/CriOS|FxiOS|EdgiOS|Chrome|Android|Firefox/.test(ua)) return 'denied';
+  // iPads say they are Macs, but only they have a touch screen.
+  if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'deniedIphone';
+  return /Macintosh/.test(ua) ? 'deniedMac' : 'denied';
 }
 
 /**
@@ -33,6 +49,7 @@ export default function CheckInButton({
   onPresent,
   initialSeatPlan = null,
   directionsHref,
+  shareHref = '/share',
 }: {
   guestId?: string;
   initialPresent: boolean;
@@ -43,38 +60,46 @@ export default function CheckInButton({
   initialSeatPlan?: SeatPlan | null;
   /** Where "Direct Me" leads. Without it the seat isn't shown here (/share does it itself). */
   directionsHref?: string;
+  shareHref?: string;
 }) {
   const { t, locale } = useLocale();
   const { logAction } = useActivityLog();
+  const router = useRouter();
   const [present, setPresent] = useState(initialPresent);
   const [seatPlan, setSeatPlan] = useState(initialSeatPlan);
+  const [justCheckedIn, setJustCheckedIn] = useState(false);
   const [checking, setChecking] = useState(false);
   // Kept as a key + distance, not text, so it follows the language toggle.
   const [problem, setProblem] = useState<{ key: string; distanceKm?: number; rough?: boolean } | null>(null);
 
-  // Set while the "you seem too far away" popup is open.
-  const [farCoords, setFarCoords] = useState<GeolocationCoordinates | null>(null);
+  // Set while the "are you at the venue?" popup is open: too far away, or no position at all.
+  const [asking, setAsking] = useState<{ coords: GeolocationCoordinates | null } | null>(null);
 
   function fail(key: string, extra: { distanceKm?: number; rough?: boolean } = {}) {
     setProblem({ key, ...extra });
     logAction('check_in_failed', { reason: key, ...extra });
   }
 
-  /** `confirmed` is the position of a guest who was told they look too far away and insists. */
-  async function handleCheckIn(withLocation: boolean, confirmed?: GeolocationCoordinates) {
+  function askWithoutLocation(key: string) {
+    setAsking({ coords: null });
+    fail(key);
+  }
+
+  /** `confirmed` is set when the guest was asked whether they are at the venue and said yes. */
+  async function handleCheckIn(withLocation: boolean, confirmed?: { coords: GeolocationCoordinates | null }) {
     setProblem(null);
-    if (withLocation && !('geolocation' in navigator)) return fail('unavailable');
+    if (withLocation && !confirmed && !('geolocation' in navigator)) return askWithoutLocation('unavailable');
 
     setChecking(true);
     try {
-      let coords = confirmed;
+      let coords = confirmed?.coords;
       try {
-        if (withLocation && !coords) coords = (await getPosition()).coords;
+        if (withLocation && !confirmed) coords = (await getPosition()).coords;
       } catch (err) {
-        return fail((err as GeolocationPositionError).code === 1 ? 'denied' : 'unavailable');
+        return askWithoutLocation((err as GeolocationPositionError).code === PERMISSION_DENIED ? deniedKey() : 'unavailable');
       }
 
-      const position = coords && { latitude: coords.latitude, longitude: coords.longitude };
+      const position = coords ? { latitude: coords.latitude, longitude: coords.longitude } : undefined;
       const res = await fetch('/api/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -83,14 +108,16 @@ export default function CheckInButton({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setPresent(true);
+        setJustCheckedIn(true);
         setSeatPlan(data.seatPlan ?? null);
-        onPresent?.();
-        logAction('check_in_success', confirmed && { confirmedFromKm: problem?.distanceKm });
+        if (onPresent) onPresent();
+        else router.refresh(); // brings up the guest menu
+        logAction('check_in_success', confirmed && (confirmed.coords ? { confirmedFromKm: problem?.distanceKm } : { withoutLocation: problem?.key }));
       } else if (data.error === 'location_needed' && !withLocation) {
         // The admin turned the rule back on after this page was opened.
         await handleCheckIn(true);
       } else if (data.error === 'too_far') {
-        setFarCoords(coords ?? null);
+        setAsking({ coords: coords ?? null });
         fail('tooFar', { distanceKm: data.distanceKm, rough: (coords?.accuracy ?? 0) > ROUGH_LOCATION_METERS });
       } else {
         fail(data.error === 'early' || data.error === 'over' ? data.error : 'error');
@@ -118,7 +145,8 @@ export default function CheckInButton({
           <MySeat
             plan={seatPlan}
             directionsHref={directionsHref}
-            justCheckedIn={!initialPresent}
+          shareHref={shareHref}
+            justCheckedIn={justCheckedIn}
             className="btn-gold pointer-events-auto min-h-12 px-8 text-sm"
           />
         )}
@@ -165,19 +193,21 @@ export default function CheckInButton({
         </div>
       )}
 
-      <RadixDialog.Root open={!!farCoords} onOpenChange={(open) => !open && setFarCoords(null)}>
+      <RadixDialog.Root open={!!asking} onOpenChange={(open) => !open && setAsking(null)}>
         <RadixDialog.Portal>
           <RadixDialog.Overlay className="fixed inset-0 z-[70] bg-onyx/70 backdrop-blur-sm" />
           <RadixDialog.Content className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 bg-ivory p-7 text-center shadow-xl">
             <RadixDialog.Title className="section-title text-2xl text-onyx">{t('checkIn.farTitle')}</RadixDialog.Title>
-            <RadixDialog.Description className="mt-3 text-sm text-charcoal/80">{problemText}</RadixDialog.Description>
+            <RadixDialog.Description className="mt-3 text-sm text-charcoal/80">
+              {asking && !asking.coords ? t('checkIn.noLocation') : problemText}
+            </RadixDialog.Description>
             <div className="mt-6 flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  const coords = farCoords!;
-                  setFarCoords(null);
-                  handleCheckIn(true, coords);
+                  const confirmed = asking!;
+                  setAsking(null);
+                  handleCheckIn(true, confirmed);
                 }}
                 className="btn-gold min-h-12 px-6 text-sm tracking-widest"
               >

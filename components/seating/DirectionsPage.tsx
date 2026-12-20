@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { METERS_PER_UNIT, currentStep, locateSeat, type SeatPlan } from '@/lib/seating';
+import GuestMenu from '../GuestMenu';
 import LocaleToggle from '../LocaleToggle';
 import { useLocale } from '../LocaleProvider';
 import { useActivityLog } from '../ActivityLogProvider';
@@ -14,7 +15,7 @@ import { seatsLabel, tableLabel } from './seatText';
 const WALKING_METERS_PER_SECOND = 1.7;
 
 /** "Direct Me": the walk from the main entrance to the guest's seat, in 3D or on the 2D plan. */
-export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; backHref: string }) {
+export default function DirectionsPage({ plan, seatHref, shareHref }: { plan: SeatPlan; seatHref: string; shareHref: string }) {
   const { t } = useLocale();
   const { logAction } = useActivityLog();
   // The page only opens for a guest whose seat is on the plan.
@@ -76,43 +77,35 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
     .replace('{seats}', seatsLabel(t, mine).toLowerCase());
   const arrived = step.kind === 'arrive';
 
+  const viewSwitch = !no3d && (
+    <div role="group" aria-label={t('seating.viewAria')} className="flex border border-ivory/30">
+      {(['2d', '3d'] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={view === v}
+          onClick={() => {
+            setView(v);
+            logAction('seat_view', { view: v });
+          }}
+          className={`min-h-11 px-3 text-sm font-semibold ${view === v ? 'bg-ivory text-onyx' : 'text-ivory hover:bg-ivory/10'}`}
+        >
+          {t(`seating.view${v}`)}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <main className="fixed inset-0 flex flex-col bg-[#17151d] text-ivory">
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
-        <a href={backHref} className="flex min-h-11 items-center gap-1.5 pr-2 text-sm hover:text-champagne-gold-light">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m15 5-7 7 7 7" />
-          </svg>
-          {t('seating.back')}
-        </a>
-        <h1 className="sr-only">{t('seating.pageTitle')}</h1>
+      <header className="flex items-center justify-between gap-4 px-4 py-3">
+        <h1>
+          <span className="sr-only">{t('seating.pageTitle')}: </span>
+          <span className="section-title block text-2xl">{seatsLabel(t, mine)}</span>
+          <span className="mt-1 block text-sm text-ivory/80">{tableLabel(t, table.number)}</span>
+        </h1>
         <LocaleToggle variant="dark" />
       </header>
-
-      <div className="flex items-end justify-between gap-4 px-4 pb-3">
-        <div>
-          <p className="section-title text-2xl">{seatsLabel(t, mine)}</p>
-          <p className="mt-1 text-sm text-ivory/80">{tableLabel(t, table.number)}</p>
-        </div>
-        {!no3d && (
-          <div role="group" aria-label={t('seating.viewAria')} className="flex border border-ivory/30">
-            {(['2d', '3d'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => {
-                  setView(v);
-                  logAction('seat_view', { view: v });
-                }}
-                className={`min-h-11 px-4 text-sm font-semibold ${view === v ? 'bg-ivory text-onyx' : 'text-ivory hover:bg-ivory/10'}`}
-              >
-                {t(`seating.view${v}`)}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
       {view === '3d' ? (
         <>
@@ -127,9 +120,10 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
               onUnsupported={handleUnsupported}
             />
           </div>
-          <div className="flex justify-center gap-2 px-4 py-2">
+          <div className="flex flex-wrap justify-center gap-2 px-4 py-2">
+            {viewSwitch}
             {camera !== 'follow' && <ViewButton onClick={() => setCamera('follow')}>{t('seating.follow')}</ViewButton>}
-            {camera !== 'overview' && <ViewButton onClick={() => setCamera('overview')}>{t('seating.overview')}</ViewButton>}
+            {camera === 'follow' && <ViewButton onClick={() => setCamera('overview')}>{t('seating.overview')}</ViewButton>}
           </div>
         </>
       ) : (
@@ -146,7 +140,8 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
                   </TransformComponent>
                 </div>
               </div>
-              <div className="flex justify-center gap-2 px-4 py-2">
+              <div className="flex flex-wrap justify-center gap-2 px-4 py-2">
+                {viewSwitch}
                 {zoomed ? (
                   <ViewButton onClick={() => resetTransform()}>{t('seating.overview')}</ViewButton>
                 ) : (
@@ -158,7 +153,7 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
         </TransformWrapper>
       )}
 
-      <footer className="border-t border-ivory/15 bg-onyx px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+      <footer className="border-t border-ivory/15 bg-onyx px-4 py-3">
         <div className="mx-auto max-w-xl">
           {no3d && <p className="mb-2 text-sm text-ivory/80">{t('seating.no3d')}</p>}
           <div className="flex min-h-14 items-center gap-3" aria-live="polite">
@@ -174,8 +169,8 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
               )}
             </div>
           </div>
-          <div className="mt-3 flex items-center gap-4">
-            <button type="button" onClick={handlePlay} className="btn-gold min-h-12 min-w-28 px-5 text-sm">
+          <div className="mt-2 flex items-center gap-4">
+            <button type="button" onClick={handlePlay} className={`min-h-12 min-w-28 px-5 text-sm font-bold ${arrived ? 'border border-ivory/40' : 'btn-gold'}`}>
               {t(playing ? 'seating.pause' : progress >= 1 ? 'seating.replay' : 'seating.play')}
             </button>
             <input
@@ -192,8 +187,18 @@ export default function DirectionsPage({ plan, backHref }: { plan: SeatPlan; bac
               className="h-11 flex-1 accent-champagne-gold-light"
             />
           </div>
+          {arrived && (
+            <a
+              href={`${shareHref}#photos`}
+              onClick={() => logAction('seat_to_photos')}
+              className="btn-gold mt-3 flex min-h-12 items-center justify-center px-6 text-base"
+            >
+              {t('guide.shareTitle')}
+            </a>
+          )}
         </div>
       </footer>
+      <GuestMenu inline active="seat" seatHref={seatHref} shareHref={shareHref} />
     </main>
   );
 }

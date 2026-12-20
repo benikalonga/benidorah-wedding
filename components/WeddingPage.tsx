@@ -16,6 +16,7 @@ import Contact from './Contact';
 import Footer from './Footer';
 import InstallPrompt from './InstallPrompt';
 import CheckInButton from './CheckInButton';
+import GuestMenu from './GuestMenu';
 import {
   SITE_COPY,
   getHistoryItems,
@@ -25,7 +26,7 @@ import {
 import { getCheckInSettings } from '@/lib/checkInSettings';
 import { GROUPS_PER_PAGE } from '@/lib/momentGroups';
 import { getLatestMomentGroups } from '@/lib/moments';
-import { guestGroupKey } from '@/lib/shareSession';
+import { getShareGuest, guestGroupKey } from '@/lib/shareSession';
 import { getSeatPlan } from '@/lib/seatPlan';
 import type { Locale } from '@/lib/i18n';
 import type { Guest, Rsvp } from '@prisma/client';
@@ -46,6 +47,11 @@ export default async function WeddingPage({
   ]);
 
   const seatPlan = guest?.presentAt && checkIn.window === 'open' ? await getSeatPlan(guest.id) : null;
+
+  // Checked-in guests keep their menu here too, whether they came by their link or the QR code.
+  const presentGuest = checkIn.window !== 'early' && (guest ?? (await getShareGuest()))?.presentAt;
+  const seatHref = guest ? `/${guest.userHashCode}/seat` : '/share/seat';
+  const shareHref = guest ? `/${guest.userHashCode}/share` : '/share';
 
   const rsvpGuest = guest
     ? {
@@ -82,7 +88,8 @@ export default async function WeddingPage({
                 initialPresent={!!guest.presentAt}
                 requireVenue={checkIn.requireVenue}
                 initialSeatPlan={seatPlan}
-                directionsHref={`/${guest.userHashCode}/seat`}
+                directionsHref={seatHref}
+                shareHref={shareHref}
               />
             )
           }
@@ -115,10 +122,17 @@ export default async function WeddingPage({
           guest={guest ? { userHashCode: guest.userHashCode, fullName: guest.fullName, groupKey: guestGroupKey(guest.id) } : null}
           initialMoments={moments.moments}
           initialHasMore={moments.hasMore}
+          shareHref={shareHref}
         />
         <Contact />
         <Footer />
-        <InstallPrompt />
+        <InstallPrompt aboveMenu={!!presentGuest} />
+        {presentGuest && (
+          <>
+            <div className="h-20 bg-onyx" />
+            <GuestMenu seatHref={seatHref} shareHref={shareHref} />
+          </>
+        )}
       </ActivityLogProvider>
       </RsvpStatusProvider>
     </LocaleProvider>

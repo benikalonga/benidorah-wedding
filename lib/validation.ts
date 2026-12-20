@@ -19,9 +19,9 @@ const coordinatesSchema = z.object({
 
 export const checkInSchema = z.object({
   guestId: z.string().uuid().optional(),
-  // Only left out when the admin lets guests check in from anywhere.
+  // Left out when the admin lets guests check in from anywhere, or the phone won't share it.
   position: coordinatesSchema.optional(),
-  // The guest was told they look too far away and confirmed they are present.
+  // The guest was told they look too far away, or can't be located, and confirmed they are present.
   force: z.boolean().optional(),
 });
 

@@ -20,6 +20,7 @@ export default function ShareMoment({
   initialMoments,
   initialHasMore,
   guest,
+  shareHref,
 }: {
   initialMoments: SharedMoment[];
   initialHasMore: boolean;
@@ -27,6 +28,7 @@ export default function ShareMoment({
   // link (see app/[hash]/page.tsx) — that's the only proof of "invited
   // guest" this app has, so it also doubles as upload permission below.
   guest: GuestSummary | null;
+  shareHref: string;
 }) {
   const { t } = useLocale();
   const { logAction } = useActivityLog();
@@ -219,7 +221,7 @@ export default function ShareMoment({
         ) : (
           <p className="text-sm text-charcoal/70">{t('shareMoment.openHint')}</p>
         )}
-        <a href="/share" onClick={() => logAction('share_page_open')} className="btn-gold px-6 py-4 text-center text-sm tracking-widest">
+        <a href={shareHref} onClick={() => logAction('share_page_open')} className="btn-gold px-6 py-4 text-center text-sm tracking-widest">
           {t('shareMoment.open')}
         </a>
       </motion.div>
