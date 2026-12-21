@@ -1,6 +1,9 @@
 import { prisma } from "./db";
+import { VENUE_LOCATION } from "./checkIn";
 
 export const WEDDING_DATE_ISO = "2026-12-23T14:00:00+02:00";
+/** Where the map pin and "Get directions" lead: more exact than the street address. */
+const VENUE_MAP_POINT = `${VENUE_LOCATION.latitude},${VENUE_LOCATION.longitude}`;
 export const RSVP_DEADLINE_LABEL = "15 November 2026";
 
 // Bank details and organizer phone numbers are read from NEXT_PUBLIC_*
@@ -16,11 +19,8 @@ export const SITE_COPY = {
   coupleNames: "B & D",
   venueName: "Suitability Gardens",
   address: "236 1st Rd, Walkers Fruit Farms SH, De Deur, 1961",
-  mapEmbedUrl:
-    "https://www.google.com/maps?q=236+1st+Rd,+Walkers+Fruit+Farms+SH,+De+Deur,+1961&output=embed",
-  mapsDirectionsUrl:
-    "https://www.google.com/maps/dir/?api=1&destination=" +
-    encodeURIComponent("236 1st Rd, Walkers Fruit Farms SH, De Deur, 1961"),
+  mapEmbedUrl: `https://www.google.com/maps?q=${VENUE_MAP_POINT}&z=16&output=embed`,
+  mapsDirectionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(VENUE_MAP_POINT)}`,
   venueWebsiteUrl: "https://suitabilitygardens.co.za/weddings/",
   ceremony: { label: { en: "Matrimonial Ceremony", fr: "Cérémonie Matrimoniale" }, time: "14:00" },
   party: { label: { en: "Party", fr: "Réception" }, time: "18:00" },
