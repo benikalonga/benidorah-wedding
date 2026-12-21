@@ -72,14 +72,19 @@ function StatGroup({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-/** A stat group's cards on the left, a chart illustrating the same data on the right. */
-function ChartRow({ title, cards, chart }: { title: string; cards: ReactNode; chart: ReactNode }) {
+/** A stat group's cards on the left, a chart illustrating the same data on the right, and maybe something beside it. */
+function ChartRow({ title, cards, chart, extra }: { title: string; cards: ReactNode; chart: ReactNode; extra?: ReactNode }) {
   return (
     <section>
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-charcoal/45">{title}</h2>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
+      <div
+        className={`grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem] ${
+          extra ? 'xl:grid-cols-[minmax(0,1fr)_18rem_minmax(0,1.25fr)]' : ''
+        }`}
+      >
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-2">{cards}</div>
         <Card className="p-5">{chart}</Card>
+        {extra && <div className="min-w-0 lg:col-span-2 xl:col-span-1">{extra}</div>}
       </div>
     </section>
   );
@@ -107,8 +112,6 @@ export default function DashboardPage() {
         }
       />
 
-      <VenuePlan fullScreen={planFullScreen} onFullScreen={setPlanFullScreen} />
-
       {!stats ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -131,6 +134,7 @@ export default function DashboardPage() {
                 />
               </>
             }
+            extra={<VenuePlan fullScreen={planFullScreen} onFullScreen={setPlanFullScreen} />}
             chart={
               <DonutChart
                 centerLabel="guests"

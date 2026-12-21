@@ -140,8 +140,10 @@ const en = {
     entrance: "Main entrance",
     couple: "Beni & Dorah",
     dj: "DJ",
+    outside: "Outside",
     stepOf: "Step {step} of {total}",
     steps: {
+      outside: "Your table is outside, in front of the main entrance. Start at the door, facing out.",
       enter: "Come in through the main entrance.",
       bigRoom: "Go straight on, through the first room.",
       aisleBig: "Walk up the aisle in the big room, towards table {table}.",
@@ -431,8 +433,10 @@ const fr: typeof en = {
     entrance: "Entrée principale",
     couple: "Beni & Dorah",
     dj: "DJ",
+    outside: "Dehors",
     stepOf: "Étape {step} sur {total}",
     steps: {
+      outside: "Votre table est dehors, devant l'entrée principale. Partez de la porte, dos au bâtiment.",
       enter: "Entrez par l'entrée principale.",
       bigRoom: "Continuez tout droit, à travers la première salle.",
       aisleBig: "Remontez l'allée de la grande salle, vers la table {table}.",

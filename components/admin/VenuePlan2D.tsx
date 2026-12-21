@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
-import { ENTRANCE, TABLE_SPOTS, chairAt } from '@/lib/seating';
+import { ENTRANCE, chairAt, tableSpot } from '@/lib/seating';
 import type { Venue } from '@/lib/venue';
-import { RoomOutline, VIEW, box } from '@/components/seating/FloorPlan2D';
+import { RoomOutline, box, viewBox } from '@/components/seating/FloorPlan2D';
 import type { Pick } from '@/components/seating/venueScene';
 
 /** The admin's flat floor plan: same colours and clicks as the 3D room. */
@@ -29,7 +29,7 @@ export default function VenuePlan2D({
   useEffect(() => {
     // After the layout has settled, e.g. when going full screen.
     const timer = setTimeout(() => {
-      if (table && TABLE_SPOTS[table]) zoom.current?.zoomToElement(`venue-table-${table}`, 4, 400);
+      if (table && tableSpot(table)) zoom.current?.zoomToElement(`venue-table-${table}`, 4, 400);
       else zoom.current?.resetTransform(400);
     }, 60);
     return () => clearTimeout(timer);
@@ -57,17 +57,17 @@ export default function VenuePlan2D({
       >
         <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%', height: '100%' }}>
           <svg
-            viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
+            viewBox={viewBox(venue.tables)}
             className="h-full w-full select-none font-sans"
             role="img"
             aria-label="Floor plan with every seat"
           >
-            <RoomOutline couple="Beni & Dorah" dj="DJ" />
+            <RoomOutline tables={venue.tables} couple="Beni & Dorah" dj="DJ" outside="Outside" />
             <text x={ENTRANCE.x2 + 10} y={ENTRANCE.y + 28} fontSize="13" fontWeight="600" fill="#D4B876">
               Main entrance
             </text>
             {venue.tables.map((t) => {
-              const spot = TABLE_SPOTS[t.number];
+              const spot = tableSpot(t.number);
               if (!spot) return null;
               const r = Math.min(8, 170 / Math.max(t.seats, 11) / 1.9);
               return (

@@ -11,6 +11,8 @@ import {
   locateSeat,
   numberSeats,
   routeTo,
+  tableSpot,
+  terrace,
   type Point,
   type Rect,
 } from '@/lib/seating';
@@ -90,9 +92,10 @@ describe('Chairs', () => {
   });
 });
 
+const inside = (p: Point, r: Rect, margin = 0) =>
+  p.x > r.x + margin && p.x < r.x + r.w - margin && p.y > r.y + margin && p.y < r.y + r.h - margin;
+
 describe('The way to a seat', () => {
-  const inside = (p: Point, r: Rect, margin = 0) =>
-    p.x > r.x + margin && p.x < r.x + r.w - margin && p.y > r.y + margin && p.y < r.y + r.h - margin;
 
   it('goes from the main entrance to every seat without crossing a table, the DJ or a wall', () => {
     for (const [number, spot] of Object.entries(TABLE_SPOTS)) {
@@ -138,9 +141,55 @@ describe('The way to a seat', () => {
     expect(a.y).toBeCloseTo(route.points[0].y - route.total / 4, 0);
   });
 
-  it('has nothing to show without a seat, or at a table that is not on the plan', () => {
+  it('has nothing to show without a seat', () => {
     const tables = [{ number: 14, firstSeat: 1, seats: 2 }];
     expect(locateSeat({ tables, mine: null })).toBeNull();
-    expect(locateSeat({ tables, mine: { table: 14, seats: [1] } })).toBeNull();
+  });
+});
+
+describe('Tables outside', () => {
+  const outside = [14, 15, 16, 17, 18].map((n) => tableSpot(n)!);
+  const everyTable = [...Object.values(TABLE_SPOTS), ...outside];
+  const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('stand in pairs in front of the main entrance, either side of the path', () => {
+    expect(outside.map((s) => s.side)).toEqual(['left', 'right', 'left', 'right', 'left']);
+    for (const spot of outside) {
+      expect(spot.outside).toBe(true);
+      expect(spot.y).toBeGreaterThan(ENTRANCE.y + 40);
+      expect(spot.x + spot.w < ENTRANCE.x1 || spot.x > ENTRANCE.x2).toBe(true);
+    }
+    expect(outside[2].y).toBeGreaterThan(outside[0].y + outside[0].h);
+    for (const [i, a] of outside.entries()) for (const b of outside.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
+    expect(tableSpot(0)).toBeNull();
+  });
+
+  it('are reached from the door, without going back in or crossing a table', () => {
+    for (const spot of outside) {
+      for (let i = 0; i < 11; i++) {
+        const chair = chairAt(spot, i, 11);
+        const route = routeTo(spot, chair);
+        const name = `table at ${spot.x},${spot.y}, chair ${i + 1}`;
+        expect(route.points.at(-1)!.x, name).toBeCloseTo(chair.x);
+        expect(route.points.at(-1)!.y, name).toBeCloseTo(chair.y);
+        for (const p of route.points) {
+          expect(p.y, name).toBeGreaterThan(ENTRANCE.y + 3);
+          expect(everyTable.some((t) => inside(p, t)), name).toBe(false);
+        }
+        // Walking away from the building, a table on the left of the plan is on your right.
+        expect(route.steps[0].kind).toBe('outside');
+        expect(route.steps.find((s) => s.kind === 'left' || s.kind === 'right')?.kind, name).toBe(
+          spot.side === 'left' ? 'right' : 'left',
+        );
+        expect(route.steps.at(-1)).toEqual({ kind: 'arrive', at: 1 });
+      }
+    }
+  });
+
+  it('put the guests there on the plan', () => {
+    const tables = [{ number: 14, firstSeat: 1, seats: 2 }];
+    expect(locateSeat({ tables, mine: { table: 14, seats: [1, 2] } })?.spot.outside).toBe(true);
+    expect(terrace(tables)!.y).toBe(ENTRANCE.y);
+    expect(terrace([{ number: 3 }])).toBeNull();
   });
 });

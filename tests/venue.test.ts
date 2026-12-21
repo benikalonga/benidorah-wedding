@@ -32,14 +32,13 @@ describe('Admin venue plan', () => {
     ]);
   });
 
-  it('lists apart the people who cannot be drawn on it', () => {
-    const { occupants, offPlan, presentWithoutSeat } = buildVenue(tables, [
-      guest('Far', 14),
+  it('seats tables outside too, and lists apart who is present without a seat', () => {
+    const { occupants, presentWithoutSeat } = buildVenue(tables, [
+      guest('Outside', 14),
       guest('Walk-in', 1, { rsvp: null, presentAt: '2026-12-23T12:00:00Z' }),
       guest('Absent', 1, { rsvp: null }),
     ]);
-    expect(occupants).toEqual([]);
-    expect(offPlan.map((o) => o.name)).toEqual(['Far']);
+    expect(occupants.map((o) => [o.table, o.name])).toEqual([[14, 'Outside']]);
     expect(presentWithoutSeat.map((g) => g.id)).toEqual(['Walk-in']);
   });
 });

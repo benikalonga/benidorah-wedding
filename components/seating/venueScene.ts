@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { TABLE_SPOTS, type PlanTable } from '@/lib/seating';
+import { tableSpot, type PlanTable } from '@/lib/seating';
 import { addChairs, addRooms, addTables, createStage, hideWalls, label, middle, overview, world, type RoomLabels } from './seatScene';
 
 const PRESENT = new THREE.Color(0x2463ff);
@@ -76,8 +76,8 @@ export function createVenueScene(
   let guided = true;
 
   function goal() {
-    const spot = selected && TABLE_SPOTS[selected.table];
-    if (!spot) return overview(camera);
+    const spot = selected && tableSpot(selected.table);
+    if (!spot) return overview(camera, options.tables);
     const target = world(middle(spot), 0.6);
     // From the entrance side, so seats read as they do on the plan.
     const away = 5.2 / Math.min(1, camera.aspect);

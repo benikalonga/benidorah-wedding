@@ -19,23 +19,34 @@ export interface MenuItem {
  * buttons that doesn't fit on a phone screen with a single tap target that
  * reveals the same actions in a themed dropdown.
  */
-export default function DropdownMenu({ items, label = 'Actions' }: { items: MenuItem[]; label?: string }) {
+export default function DropdownMenu({
+  items,
+  label = 'Actions',
+  trigger,
+}: {
+  items: MenuItem[];
+  label?: string;
+  /** The button that opens it; a "⋮" by default. */
+  trigger?: ReactNode;
+}) {
   return (
     <RadixMenu.Root>
       <RadixMenu.Trigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal/50 transition-colors hover:bg-onyx/[0.06] hover:text-onyx"
-        >
-          <IconMoreVertical width={18} height={18} />
-        </button>
+        {trigger ?? (
+          <button
+            type="button"
+            aria-label={label}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal/50 transition-colors hover:bg-onyx/[0.06] hover:text-onyx"
+          >
+            <IconMoreVertical width={18} height={18} />
+          </button>
+        )}
       </RadixMenu.Trigger>
       <RadixMenu.Portal>
         <RadixMenu.Content
           align="end"
           sideOffset={6}
-          className="z-50 min-w-[190px] overflow-hidden rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
+          className="z-50 max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] min-w-[190px] overflow-y-auto rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
             data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95
             data-[state=closed]:animate-out data-[state=closed]:fade-out"
         >

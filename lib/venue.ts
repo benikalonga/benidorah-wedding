@@ -1,6 +1,6 @@
 // The seating plan as the admin sees it: who is on each chair, and who has arrived.
 
-import { TABLE_SPOTS, numberSeats, type PlanTable } from './seating';
+import { numberSeats, type PlanTable } from './seating';
 
 export interface VenueGuest {
   id: string;
@@ -25,9 +25,8 @@ export interface Occupant {
 
 export interface Venue {
   tables: PlanTable[];
+  /** Everyone with a chair; tables from 14 on stand outside. */
   occupants: Occupant[];
-  /** Have a seat number, but at a table that isn't drawn on the floor plan. */
-  offPlan: Occupant[];
   /** Marked present without a seat, e.g. they never said yes. */
   presentWithoutSeat: VenueGuest[];
 }
@@ -35,7 +34,7 @@ export interface Venue {
 export function buildVenue(tables: { id: string; tableNumber: number }[], guests: VenueGuest[]): Venue {
   const { tables: planTables, seatsByGuest } = numberSeats(tables, guests);
   const numberOf = new Map(tables.map((t) => [t.id, t.tableNumber]));
-  const everyone = guests
+  const occupants = guests
     .flatMap((guest) =>
       (seatsByGuest.get(guest.id) ?? []).map((seat, i): Occupant => ({
         seat,
@@ -47,8 +46,7 @@ export function buildVenue(tables: { id: string; tableNumber: number }[], guests
     .sort((a, b) => a.seat - b.seat);
   return {
     tables: planTables,
-    occupants: everyone.filter((o) => TABLE_SPOTS[o.table]),
-    offPlan: everyone.filter((o) => !TABLE_SPOTS[o.table]),
+    occupants,
     presentWithoutSeat: guests.filter((g) => g.presentAt && !seatsByGuest.has(g.id)),
   };
 }

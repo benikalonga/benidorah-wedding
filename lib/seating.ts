@@ -98,6 +98,8 @@ export interface TableSpot extends Rect {
   side: 'left' | 'right';
   /** Tables 11–13 are turned lengthways along the aisle. */
   turned: boolean;
+  /** On the terrace in front of the main entrance. */
+  outside?: boolean;
 }
 
 const L = { w: 88, h: 45, turned: false };
@@ -118,6 +120,42 @@ export const TABLE_SPOTS: Record<number, TableSpot> = {
   12: { x: 499, y: 760, side: 'right', ...V },
   13: { x: 399, y: 946, side: 'left', ...V },
 };
+
+// Tables 14 and up stand outside, in pairs either side of the path from the main entrance.
+const OUTSIDE_TOP = ENTRANCE.y + 70;
+const OUTSIDE_ROW = 95;
+const OUTSIDE_PATH = 40;
+const FIRST_OUTSIDE = 14;
+
+/** Where a table stands: inside as on the venue's plan, or outside from table 14 on. */
+export function tableSpot(number: number): TableSpot | null {
+  if (TABLE_SPOTS[number]) return TABLE_SPOTS[number];
+  if (!Number.isInteger(number) || number < FIRST_OUTSIDE) return null;
+  const k = number - FIRST_OUTSIDE;
+  const side = k % 2 ? 'right' : 'left';
+  return {
+    x: side === 'left' ? AISLE_X - OUTSIDE_PATH - L.w : AISLE_X + OUTSIDE_PATH,
+    y: OUTSIDE_TOP + Math.floor(k / 2) * OUTSIDE_ROW,
+    side,
+    outside: true,
+    ...L,
+  };
+}
+
+/** The terrace the outside tables stand on, or null if there are none. */
+export function terrace(tables: { number: number }[]): Rect | null {
+  const spots = tables.map((t) => tableSpot(t.number)).filter((s) => s?.outside) as TableSpot[];
+  if (!spots.length) return null;
+  const bottom = Math.max(...spots.map((s) => s.y + s.h)) + 40;
+  const half = OUTSIDE_PATH + L.w + 40;
+  return { x: AISLE_X - half, y: ENTRANCE.y, w: half * 2, h: bottom - ENTRANCE.y };
+}
+
+/** How far down the venue reaches, terrace included. */
+export function venueBottom(tables: { number: number }[]): number {
+  const outside = terrace(tables);
+  return outside ? outside.y + outside.h : ENTRANCE.y;
+}
 
 const CHAIR_OFFSET = 6;
 
@@ -172,13 +210,13 @@ export function chairAt(spot: TableSpot, index: number, count: number): Chair {
 
 /** The chair with seat number `seat`, or null if its table isn't on the plan. */
 export function findChair(table: PlanTable, seat: number): Chair | null {
-  const spot = TABLE_SPOTS[table.number];
+  const spot = tableSpot(table.number);
   return spot ? chairAt(spot, seat - table.firstSeat, table.seats) : null;
 }
 
 /* -------------------------------------------------------------------- route */
 
-export type StepKind = 'enter' | 'bigRoom' | 'aisle' | 'left' | 'right' | 'arrive';
+export type StepKind = 'outside' | 'enter' | 'bigRoom' | 'aisle' | 'left' | 'right' | 'arrive';
 
 export interface RouteStep {
   kind: StepKind;
@@ -199,7 +237,8 @@ const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 /** The corners of the way to a chair, keeping to the aisles between tables. */
 function corners(spot: TableSpot, chair: Chair): Point[] {
   const out = spot.side === 'left' ? -1 : 1;
-  const start = { x: AISLE_X, y: ENTRANCE.y + 42 };
+  // Outside, the way starts at the door, facing out.
+  const start = { x: AISLE_X, y: ENTRANCE.y + (spot.outside ? 12 : 42) };
 
   if (spot.turned) {
     const wallX = out < 0 ? SMALL_ROOM.x + 7 : SMALL_ROOM.x + SMALL_ROOM.w - 7;
@@ -213,7 +252,11 @@ function corners(spot: TableSpot, chair: Chair): Point[] {
   }
 
   const rowY =
-    chair.edge === 'back' ? spot.y - 25 : Math.min(spot.y + spot.h + 25, BIG_ROOM.y + BIG_ROOM.h - 7);
+    chair.edge === 'back'
+      ? spot.y - 25
+      : spot.outside
+        ? spot.y + spot.h + 25
+        : Math.min(spot.y + spot.h + 25, BIG_ROOM.y + BIG_ROOM.h - 7);
   const turnOff = { x: AISLE_X, y: rowY };
   if (chair.edge !== 'end') return [start, turnOff, { x: chair.x, y: rowY }, chair];
   const endX = chair.x + out * 14;
@@ -269,7 +312,9 @@ export function routeTo(spot: TableSpot, chair: Chair): Route {
 
   // The first stretch is straight up the aisle, so distances are just heights.
   const atY = (y: number) => (path[0].y - y) / total;
-  const straight: RouteStep[] = spot.turned
+  const straight: RouteStep[] = spot.outside
+    ? []
+    : spot.turned
     ? [{ kind: 'aisle', at: atY(ENTRANCE.y - 10) }]
     : [
         { kind: 'bigRoom', at: atY(ENTRANCE.y - 10) },
@@ -277,7 +322,7 @@ export function routeTo(spot: TableSpot, chair: Chair): Route {
       ];
   // The seats nearest a doorway are reached before there is an aisle to walk up.
   const firstTurn = walked[turns[0].index] / total;
-  const steps: RouteStep[] = [{ kind: 'enter', at: 0 }, ...straight.filter((s) => s.at < firstTurn)];
+  const steps: RouteStep[] = [{ kind: spot.outside ? 'outside' : 'enter', at: 0 }, ...straight.filter((s) => s.at < firstTurn)];
   for (const turn of turns) steps.push({ kind: turn.kind, at: walked[turn.index] / total });
   steps.push({ kind: 'arrive', at: 1 });
   return { points, total, steps };
@@ -307,7 +352,7 @@ export function currentStep(route: Route, progress: number): number {
 /** Everything the plans need about one guest's seat, or null if it can't be shown. */
 export function locateSeat(plan: SeatPlan) {
   const table = plan.tables.find((t) => t.number === plan.mine?.table);
-  const spot = table && TABLE_SPOTS[table.number];
+  const spot = table && tableSpot(table.number);
   if (!plan.mine || !table || !spot) return null;
   const chairs = plan.mine.seats.map((seat) => chairAt(spot, seat - table.firstSeat, table.seats));
   return { table, spot, chairs, route: routeTo(spot, chairs[0]) };

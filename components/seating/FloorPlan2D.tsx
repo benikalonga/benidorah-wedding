@@ -8,7 +8,9 @@ import {
   ENTRANCE,
   OPENING,
   SMALL_ROOM,
-  TABLE_SPOTS,
+  tableSpot,
+  terrace,
+  venueBottom,
   alongRoute,
   chairAt,
   locateSeat,
@@ -17,7 +19,11 @@ import {
 import { useLocale } from '../LocaleProvider';
 
 const GOLD = '#D4B876';
-export const VIEW = { x: 255, y: 103, w: 412, h: 1029 };
+/** The part of the plan to show: the rooms, and the terrace when there are tables on it. */
+export function viewFor(tables: { number: number }[]) {
+  const top = 103;
+  return { x: 255, y: top, w: 412, h: venueBottom(tables) + 66 - top };
+}
 
 const pointsToPath = (points: { x: number; y: number }[]) =>
   points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
@@ -31,7 +37,7 @@ export default function FloorPlan2D({ plan, progress }: { plan: SeatPlan; progre
 
   return (
     <svg
-      viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
+      viewBox={viewBox(plan.tables)}
       className="h-full w-full select-none font-sans"
       role="img"
       aria-label={t('seating.planAlt').replace('{table}', String(located.table.number))}
@@ -54,7 +60,7 @@ const Rooms = memo(function Rooms({ plan }: { plan: SeatPlan }) {
 
   return (
     <>
-      <RoomOutline couple={t('seating.couple')} dj={t('seating.dj')} />
+      <RoomOutline tables={plan.tables} couple={t('seating.couple')} dj={t('seating.dj')} outside={t('seating.outside')} />
 
       <path d={pointsToPath(located.route.points)} fill="none" stroke={GOLD} strokeOpacity="0.28" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       <path d={pointsToPath(located.route.points)} fill="none" stroke={GOLD} strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" strokeLinejoin="round" />
@@ -63,7 +69,7 @@ const Rooms = memo(function Rooms({ plan }: { plan: SeatPlan }) {
       </text>
 
       {plan.tables.map((table) => {
-        const spot = TABLE_SPOTS[table.number];
+        const spot = tableSpot(table.number);
         if (!spot) return null;
         const isMine = table.number === located.table.number;
         const r = Math.min(8, 170 / Math.max(table.seats, 11) / 1.9);
@@ -102,10 +108,29 @@ const Rooms = memo(function Rooms({ plan }: { plan: SeatPlan }) {
 });
 
 /** The walls, the couple's table and the DJ. */
-export function RoomOutline({ couple, dj }: { couple: string; dj: string }) {
+export function RoomOutline({
+  tables,
+  couple,
+  dj,
+  outside,
+}: {
+  tables: { number: number }[];
+  couple: string;
+  dj: string;
+  outside: string;
+}) {
   const right = (r: { x: number; w: number }) => r.x + r.w;
+  const lawn = terrace(tables);
   return (
     <>
+      {lawn && (
+        <>
+          <rect {...box(lawn)} rx="10" fill="#26302a" />
+          <text x={lawn.x + 10} y={lawn.y + lawn.h - 12} fontSize="13" fontWeight="600" fill="#9fb3a4">
+            {outside}
+          </text>
+        </>
+      )}
       <path
         d={`M${OPENING.x1} ${BIG_ROOM.y + BIG_ROOM.h}H${BIG_ROOM.x}V${BIG_ROOM.y}H${right(BIG_ROOM)}V${BIG_ROOM.y + BIG_ROOM.h}H${OPENING.x2}
             M${SMALL_ROOM.x} ${SMALL_ROOM.y}V${ENTRANCE.y}H${ENTRANCE.x1}M${ENTRANCE.x2} ${ENTRANCE.y}H${right(SMALL_ROOM)}V${SMALL_ROOM.y}`}
@@ -125,6 +150,11 @@ export function RoomOutline({ couple, dj }: { couple: string; dj: string }) {
       </text>
     </>
   );
+}
+
+export function viewBox(tables: { number: number }[]) {
+  const v = viewFor(tables);
+  return `${v.x} ${v.y} ${v.w} ${v.h}`;
 }
 
 export function box({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {

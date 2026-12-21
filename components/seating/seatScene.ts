@@ -12,7 +12,9 @@ import {
   METERS_PER_UNIT as M,
   OPENING,
   SMALL_ROOM,
-  TABLE_SPOTS,
+  tableSpot,
+  terrace,
+  venueBottom,
   alongRoute,
   chairAt,
   locateSeat,
@@ -114,11 +116,19 @@ export function createStage(container: HTMLElement) {
 }
 
 /** Far enough back to fit the whole venue, whatever the screen's shape. */
-export function overview(camera: THREE.PerspectiveCamera) {
+export function overview(camera: THREE.PerspectiveCamera, tables: { number: number }[]) {
   const halfHeight = THREE.MathUtils.degToRad(camera.fov / 2);
   const halfWidth = Math.atan(Math.tan(halfHeight) * camera.aspect);
-  const away = Math.min(33, Math.max(13.2 / Math.tan(halfHeight), 6.2 / Math.tan(halfWidth)));
-  return { position: new THREE.Vector3(0, away * 0.86, away * 0.51), target: new THREE.Vector3(0, 0, 0.9) };
+  // The terrace makes the venue longer.
+  const [top, bottom] = [BIG_ROOM.y, venueBottom(tables)];
+  const middle = world({ x: CENTER.x, y: (top + bottom) / 2 }).z;
+  // The terrace has no walls to lean on, so it gets some room around it.
+  const half = ((bottom - top) * M) / 2 + (bottom > ENTRANCE.y ? 2.4 : 0.2);
+  const away = Math.min(40, Math.max(half / Math.tan(halfHeight), 6.2 / Math.tan(halfWidth)));
+  return {
+    position: new THREE.Vector3(0, away * 0.86, middle + away * 0.51),
+    target: new THREE.Vector3(0, 0, middle + (bottom > ENTRANCE.y ? 3 : 0.9)),
+  };
 }
 
 export function createSeatScene(container: HTMLElement, options: SeatSceneOptions): SeatScene {
@@ -192,7 +202,7 @@ export function createSeatScene(container: HTMLElement, options: SeatSceneOption
   let progress = 0;
 
   function cameraGoal() {
-    if (cameraMode === 'overview') return overview(camera);
+    if (cameraMode === 'overview') return overview(camera, plan.tables);
     if (progress > 0.96) return seatView;
     const { point, heading } = alongRoute(route, progress);
     const ahead = new THREE.Vector3(heading.x, 0, heading.y);
@@ -504,11 +514,25 @@ export function addTables(scene: THREE.Scene, plan: SeatPlan, font: string, coup
     return body;
   }
 
+  const lawn = terrace(plan.tables);
+  if (lawn) {
+    const map = tileTexture();
+    map.repeat.set((lawn.w * M) / 1.2, (lawn.h * M) / 1.2);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(lawn.w * M, lawn.h * M),
+      new THREE.MeshStandardMaterial({ map, color: 0xd8d0c4, roughness: 0.8 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.copy(world(middle(lawn), -0.01));
+    floor.receiveShadow = true;
+    scene.add(floor);
+  }
+
   const places: Place[] = [];
   const signs = new Map<number, THREE.Sprite>();
   const bodies = new Map<THREE.Object3D, number>();
   for (const table of plan.tables) {
-    const spot = TABLE_SPOTS[table.number];
+    const spot = tableSpot(table.number);
     if (!spot) continue;
     const isMine = table.number === plan.mine?.table;
     const c = middle(spot);
