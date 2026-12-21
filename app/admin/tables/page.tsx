@@ -39,7 +39,7 @@ interface TableRow {
   }[];
 }
 
-const emptyForm = { tableNumber: '', capacity: String(MAX_SEATS_PER_TABLE) };
+const emptyForm = { tableNumber: '', capacity: '' };
 
 // A couple is one guest row but two physical seats.
 function seatedCount(guests: TableRow['guests']) {
@@ -59,6 +59,8 @@ function TablesPageInner() {
   const searchParams = useSearchParams();
   const highlight = searchParams.get('highlight');
   const [tables, setTables] = useState<TableRow[] | null>(null);
+  // Chosen in Settings.
+  const [maxSeats, setMaxSeats] = useState(MAX_SEATS_PER_TABLE);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +104,7 @@ function TablesPageInner() {
   async function load() {
     const data = await fetch('/api/admin/tables').then((r) => r.json());
     setTables(data.tables || []);
+    if (data.maxSeatsPerTable) setMaxSeats(data.maxSeatsPerTable);
   }
 
   useEffect(() => {
@@ -117,7 +120,7 @@ function TablesPageInner() {
 
   function openAdd() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, capacity: String(maxSeats) });
     setError(null);
     setDialogOpen(true);
   }
@@ -240,9 +243,9 @@ function TablesPageInner() {
                           : `Seats ${plan.firstSeat}–${plan.firstSeat + plan.seats - 1} (${plan.seats} coming)`}
                       </p>
                     )}
-                    {!!plan && plan.seats > MAX_SEATS_PER_TABLE && (
+                    {!!plan && plan.seats > maxSeats && (
                       <p className="mt-1 text-xs text-red-600">
-                        {plan.seats - MAX_SEATS_PER_TABLE} too many: a table has {MAX_SEATS_PER_TABLE} seats at most.
+                        {plan.seats - maxSeats} too many: a table has {maxSeats} seats at most.
                       </p>
                     )}
                   </div>
@@ -356,12 +359,12 @@ function TablesPageInner() {
               onChange={(e) => setForm({ ...form, tableNumber: e.target.value })}
             />
           </Field>
-          <Field label="Capacity" required>
+          <Field label="Capacity" required hint={`${maxSeats} at most (Settings)`}>
             <Input
               required
               type="number"
               min={1}
-              max={MAX_SEATS_PER_TABLE}
+              max={maxSeats}
               value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })}
             />

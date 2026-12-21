@@ -566,7 +566,7 @@ export function addTables(scene: THREE.Scene, plan: SeatPlan, font: string, coup
   coupleSign.position.copy(world(middle(COUPLE_TABLE), 1.75));
   scene.add(runner, coupleSign);
   for (const x of [COUPLE_TABLE.x + 42, COUPLE_TABLE.x + 78]) {
-    places.push({ chair: { x, y: COUPLE_TABLE.y - 6, facing: { x: 0, y: 1 }, edge: 'back' }, seat: 0 });
+    places.push({ chair: { x, y: COUPLE_TABLE.y - 6, facing: { x: 0, y: 1 }, edge: 'back', room: 36 }, seat: 0 });
   }
 
   return { places, signs, bodies };
@@ -578,6 +578,8 @@ export function addChairs(scene: THREE.Scene, list: Chair[], material: THREE.Mat
   list.forEach((c, i) => {
     at.position.copy(world(c));
     at.rotation.y = angleOf(c.facing);
+    // Narrower when many share one side of a table, so they don't overlap.
+    at.scale.set(Math.min(1, (c.room * M) / 0.44), 1, 1);
     at.updateMatrix();
     mesh.setMatrixAt(i, at.matrix);
   });

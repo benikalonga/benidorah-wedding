@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { rsvpSchema, guestInputSchema, rsvpCodeSchema, sanitizeText, randomWishColor } from '@/lib/validation';
+import {
+  rsvpSchema,
+  guestInputSchema,
+  rsvpCodeSchema,
+  sanitizeText,
+  randomWishColor,
+  saveSeatingSettingsSchema,
+  tableInputSchema,
+} from '@/lib/validation';
 
 describe('RSVP submission validation', () => {
   it('accepts a valid single-guest RSVP', () => {
@@ -60,5 +68,17 @@ describe('wish wall sanitization', () => {
     for (let i = 0; i < 20; i++) {
       expect(typeof randomWishColor()).toBe('string');
     }
+  });
+});
+
+describe('Guests per table', () => {
+  it('can be chosen from 1 to 16', () => {
+    expect(saveSeatingSettingsSchema.parse({ maxSeatsPerTable: 12 })).toEqual({ maxSeatsPerTable: 12, applyToAll: false });
+    for (const bad of [0, 17, 10.5, '12']) expect(saveSeatingSettingsSchema.safeParse({ maxSeatsPerTable: bad }).success).toBe(false);
+  });
+
+  it("leaves a new table's seats to the setting when none are given", () => {
+    expect(tableInputSchema.parse({ tableNumber: 3 })).toEqual({ tableNumber: 3 });
+    expect(tableInputSchema.safeParse({ tableNumber: 3, capacity: 17 }).success).toBe(false);
   });
 });

@@ -2,7 +2,10 @@
 // where every table and chair stands, and the way there from the entrance.
 // Pure and shared by the server, the 2D and 3D plans and the admin exports.
 
+/** Seats at a table unless the admin chooses otherwise in Settings. */
 export const MAX_SEATS_PER_TABLE = 11;
+/** The most the admin can choose: beyond this the chairs no longer fit along a table. */
+export const SEAT_LIMIT = 16;
 
 /* ---------------------------------------------------------------- numbering */
 
@@ -163,6 +166,8 @@ export interface Chair extends Point {
   /** Unit vector from the chair towards its table. */
   facing: Point;
   edge: 'front' | 'back' | 'end';
+  /** Room along the table for this chair, in drawing units. */
+  room: number;
 }
 
 /**
@@ -205,6 +210,7 @@ export function chairAt(spot: TableSpot, index: number, count: number): Chair {
     y: spot.y + spot.h / 2 + offset.y,
     facing: turn(facing),
     edge,
+    room: long / perEdge,
   };
 }
 

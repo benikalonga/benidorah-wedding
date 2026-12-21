@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
 import { tableInputSchema } from '@/lib/validation';
+import { getSeatingSettings, tooManySeats } from '@/lib/seatingSettings';
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await requireAdmin();
@@ -11,6 +12,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const parsed = tableInputSchema.partial().safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid table data' }, { status: 400 });
+  }
+
+  const { maxSeatsPerTable } = await getSeatingSettings();
+  if ((parsed.data.capacity ?? 0) > maxSeatsPerTable) {
+    return NextResponse.json({ error: tooManySeats(maxSeatsPerTable) }, { status: 400 });
   }
 
   const table = await prisma.table.update({ where: { id: params.id }, data: parsed.data });

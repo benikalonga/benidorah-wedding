@@ -2,16 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
 import { tableInputSchema } from '@/lib/validation';
+import { getSeatingSettings, tooManySeats } from '@/lib/seatingSettings';
 
 export async function GET() {
   const session = await requireAdmin();
   if (!isSession(session)) return session;
 
-  const tables = await prisma.table.findMany({
-    include: { guests: { select: { id: true, fullName: true, type: true, tableId: true, rsvp: { select: { attending: true } } } } },
-    orderBy: { tableNumber: 'asc' },
-  });
-  return NextResponse.json({ tables });
+  const [tables, { maxSeatsPerTable }] = await Promise.all([
+    prisma.table.findMany({
+      include: { guests: { select: { id: true, fullName: true, type: true, tableId: true, rsvp: { select: { attending: true } } } } },
+      orderBy: { tableNumber: 'asc' },
+    }),
+    getSeatingSettings(),
+  ]);
+  return NextResponse.json({ tables, maxSeatsPerTable });
 }
 
 export async function POST(req: NextRequest) {
@@ -24,6 +28,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid table data', details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const table = await prisma.table.create({ data: parsed.data });
+  const { maxSeatsPerTable } = await getSeatingSettings();
+  const capacity = parsed.data.capacity ?? maxSeatsPerTable;
+  if (capacity > maxSeatsPerTable) return NextResponse.json({ error: tooManySeats(maxSeatsPerTable) }, { status: 400 });
+
+  const table = await prisma.table.create({ data: { ...parsed.data, capacity } });
   return NextResponse.json({ ok: true, table }, { status: 201 });
 }

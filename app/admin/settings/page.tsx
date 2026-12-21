@@ -7,6 +7,7 @@ import PageHeader from '@/components/admin/ui/PageHeader';
 import Button from '@/components/admin/ui/Button';
 import Card from '@/components/admin/ui/Card';
 import CheckInSettingsCard from '@/components/admin/CheckInSettingsCard';
+import SeatingSettingsCard from '@/components/admin/SeatingSettingsCard';
 import { Field, PasswordInput } from '@/components/admin/ui/form';
 
 function SettingsForm() {
@@ -91,6 +92,7 @@ function SettingsForm() {
       )}
 
       {!forced && <CheckInSettingsCard />}
+      {!forced && <SeatingSettingsCard />}
 
       <Card className="max-w-xl">
         <h2 className="mb-4 text-base font-semibold text-onyx">Change your password</h2>

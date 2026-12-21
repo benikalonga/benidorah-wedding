@@ -84,7 +84,7 @@ describe('Chairs', () => {
 
   it('every chair has its own place, even at an overfull table', () => {
     for (const spot of Object.values(TABLE_SPOTS)) {
-      for (const count of [7, 11, 14]) {
+      for (const count of [7, 11, 14, 16]) {
         const places = Array.from({ length: count }, (_, i) => chairAt(spot, i, count)).map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`);
         expect(new Set(places).size).toBe(count);
       }

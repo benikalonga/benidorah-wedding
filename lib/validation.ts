@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CLOSES_AT, VENUE_LOCATION } from './checkIn';
 import { fitsOneSms } from './sms';
-import { MAX_SEATS_PER_TABLE } from './seating';
+import { SEAT_LIMIT } from './seating';
 import { WHATSAPP_MAX_LENGTH } from './whatsappBulk';
 
 export const rsvpSchema = z.object({
@@ -65,7 +65,17 @@ export const bulkWhatsAppSchema = z
 
 export const tableInputSchema = z.object({
   tableNumber: z.number().int().positive(),
-  capacity: z.number().int().positive().max(MAX_SEATS_PER_TABLE).default(MAX_SEATS_PER_TABLE),
+  // Left out: the number chosen in Settings. Checked against that number by the route.
+  capacity: z.number().int().positive().max(SEAT_LIMIT).optional(),
+});
+
+export const seatingSettingsSchema = z.object({
+  maxSeatsPerTable: z.number().int().min(1).max(SEAT_LIMIT),
+});
+
+export const saveSeatingSettingsSchema = seatingSettingsSchema.extend({
+  /** Give every table this many seats, not only lower the ones above it. */
+  applyToAll: z.boolean().default(false),
 });
 
 export const giftContributionSchema = z.object({
