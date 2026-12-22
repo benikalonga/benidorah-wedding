@@ -7,6 +7,7 @@ const RESERVED_TOP_LEVEL = new Set([
   'api',
   'offline',
   'share',
+  'programme',
   '_next',
   'favicon.ico',
   'manifest.json',
