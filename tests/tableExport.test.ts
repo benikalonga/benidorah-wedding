@@ -34,7 +34,7 @@ const guests = [
 
 describe('Seating groups', () => {
   it('defaults: only attending guests, empty tables dropped, tables in number order', () => {
-    const groups = buildSeatingGroups(tables, guests, { onlyAttending: true, excludeEmpty: true });
+    const groups = buildSeatingGroups(tables, guests, { onlyAttending: true, excludeEmpty: true }, {});
     expect(groups.map((g) => g.table?.tableNumber ?? 'none')).toEqual([1, 2, 'none']);
     expect(groups[0].guests.map((g) => g.fullName)).toEqual(['Zola']);
     expect(groups[1].guests.map((g) => g.fullName)).toEqual(['Busi']);
@@ -42,13 +42,13 @@ describe('Seating groups', () => {
   });
 
   it('all guests, A–Z within each table', () => {
-    const groups = buildSeatingGroups(tables, guests, { onlyAttending: false, excludeEmpty: true });
+    const groups = buildSeatingGroups(tables, guests, { onlyAttending: false, excludeEmpty: true }, {});
     expect(groups[0].guests.map((g) => g.fullName)).toEqual(['Amani', 'Zola']);
     expect(groups[1].guests.map((g) => g.fullName)).toEqual(['Busi', 'Chidi']);
   });
 
   it('keeps empty tables when asked', () => {
-    const groups = buildSeatingGroups(tables, guests, { onlyAttending: true, excludeEmpty: false });
+    const groups = buildSeatingGroups(tables, guests, { onlyAttending: true, excludeEmpty: false }, {});
     expect(groups.map((g) => g.table?.tableNumber ?? 'none')).toEqual([1, 2, 3, 'none']);
     expect(groups[2].guests).toEqual([]);
   });
@@ -56,7 +56,7 @@ describe('Seating groups', () => {
 
 describe('Seating exports', () => {
   const options = { onlyAttending: true, excludeEmpty: false };
-  const groups = buildSeatingGroups(tables, guests, options);
+  const groups = buildSeatingGroups(tables, guests, options, {});
 
   it('WhatsApp text has a titled block per table with headcount / capacity', () => {
     const text = buildSeatingWhatsAppList(groups, options);

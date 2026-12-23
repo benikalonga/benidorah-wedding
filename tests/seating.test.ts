@@ -10,6 +10,7 @@ import {
   chairAt,
   locateSeat,
   numberSeats,
+  swapSeats,
   routeTo,
   tableSpot,
   terrace,
@@ -35,7 +36,7 @@ describe('Seat numbers', () => {
       guest('Dan', 2, 'yes'),
       guest('Eve', 4, 'yes', 'couple'),
     ];
-    const { tables, seatsByGuest } = numberSeats([table(4), table(2), table(1), table(3)], guests);
+    const { tables, seatsByGuest } = numberSeats([table(4), table(2), table(1), table(3)], guests, {});
     expect(seatsByGuest.get('Anna')).toEqual([1, 2]);
     expect(seatsByGuest.get('Bob')).toEqual([3]);
     expect(seatsByGuest.get('Cleo')).toEqual([4, 5]);
@@ -57,11 +58,37 @@ describe('Seat numbers', () => {
       guest('D', 1, 'none', 'couple'),
       guest('E', 1, 'yes', 'couple'),
     ];
-    const { seatsByGuest } = numberSeats([table(1)], guests);
+    const { seatsByGuest } = numberSeats([table(1)], guests, {});
     expect([...seatsByGuest]).toEqual([
       ['C', [1]],
       ['E', [2, 3]],
     ]);
+  });
+});
+
+describe('Seats chosen by an admin', () => {
+  const guests = [guest('Anna', 1, 'yes', 'couple'), guest('Bob', 1, 'yes'), guest('Cleo', 1, 'yes', 'couple'), guest('Dan', 2, 'yes')];
+  const seats = (choices: Record<string, Record<string, number[]>>, list = guests) =>
+    Object.fromEntries(numberSeats([table(1), table(2)], list, choices).seatsByGuest);
+
+  it('swaps with whoever had the seats, a couple taking two', () => {
+    const before = new Map([['Anna', [1, 2]], ['Bob', [3]], ['Cleo', [4, 5]]]);
+    expect(Object.fromEntries(swapSeats(before, 'Anna', [5, 3]))).toEqual({ Anna: [3, 5], Bob: [1], Cleo: [2, 4] });
+    expect(Object.fromEntries(swapSeats(before, 'Anna', [2, 3]))).toEqual({ Anna: [2, 3], Bob: [1], Cleo: [4, 5] });
+    expect(Object.fromEntries(swapSeats(before, 'Bob', [4]))).toEqual({ Anna: [1, 2], Bob: [4], Cleo: [3, 5] });
+  });
+
+  it('keeps chosen chairs and fills the others A–Z', () => {
+    expect(seats({ t1: { Bob: [0] } })).toEqual({ Anna: [2, 3], Bob: [1], Cleo: [4, 5], Dan: [6] });
+  });
+
+  it('gives every seat once, whatever has changed since', () => {
+    const choices = { t1: { Anna: [3, 4], Bob: [0], Cleo: [1, 2], Dan: [0] }, t2: { Dan: [9] } };
+    const all = (list: typeof guests) => Object.values(seats(choices, list)).flat().sort((a, b) => a - b);
+    expect(all(guests)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(all(guests.slice(0, 2))).toEqual([1, 2, 3]); // Cleo left, so chair 4 is gone
+    expect(all([...guests, guest('Eve', 1, 'yes')])).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(all([guest('Anna', 1, 'one_only', 'couple'), ...guests.slice(1)])).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

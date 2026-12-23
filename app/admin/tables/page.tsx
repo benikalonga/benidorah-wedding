@@ -16,7 +16,7 @@ import EmptyState from '@/components/admin/ui/EmptyState';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { IconPlus, IconEdit, IconTrash, IconTable, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
 import { headcount } from '@/lib/headcount';
-import { MAX_SEATS_PER_TABLE, numberSeats } from '@/lib/seating';
+import { MAX_SEATS_PER_TABLE, numberSeats, type SeatChoices } from '@/lib/seating';
 import {
   buildSeatingExcelSheet,
   buildSeatingGroups,
@@ -59,6 +59,7 @@ function TablesPageInner() {
   const searchParams = useSearchParams();
   const highlight = searchParams.get('highlight');
   const [tables, setTables] = useState<TableRow[] | null>(null);
+  const [seatChoices, setSeatChoices] = useState<SeatChoices>({});
   // Chosen in Settings.
   const [maxSeats, setMaxSeats] = useState(MAX_SEATS_PER_TABLE);
   const [form, setForm] = useState(emptyForm);
@@ -80,8 +81,8 @@ function TablesPageInner() {
   }
 
   const exportGroups = useMemo(
-    () => (tables && exportGuests ? buildSeatingGroups(tables, exportGuests, exportOptions) : null),
-    [tables, exportGuests, exportOptions],
+    () => (tables && exportGuests ? buildSeatingGroups(tables, exportGuests, exportOptions, seatChoices) : null),
+    [tables, exportGuests, exportOptions, seatChoices],
   );
 
   function exportExcel() {
@@ -97,13 +98,14 @@ function TablesPageInner() {
 
   // The numbers guests are shown on the seating plan once they check in.
   const planTables = useMemo(
-    () => new Map(numberSeats(tables ?? [], (tables ?? []).flatMap((t) => t.guests)).tables.map((t) => [t.number, t])),
-    [tables],
+    () => new Map(numberSeats(tables ?? [], (tables ?? []).flatMap((t) => t.guests), seatChoices).tables.map((t) => [t.number, t])),
+    [tables, seatChoices],
   );
 
   async function load() {
     const data = await fetch('/api/admin/tables').then((r) => r.json());
     setTables(data.tables || []);
+    setSeatChoices(data.seatChoices || {});
     if (data.maxSeatsPerTable) setMaxSeats(data.maxSeatsPerTable);
   }
 

@@ -3,7 +3,7 @@
 // plain text for WhatsApp.
 
 import { guestHeads, headcount } from './headcount';
-import { byName, isAttending, numberSeats } from './seating';
+import { byName, isAttending, numberSeats, type SeatChoices } from './seating';
 import { guestDisplayName, rsvpStatusLabel, SIDE_LABEL } from './guestExport';
 import type { SheetData } from 'write-excel-file/universal';
 
@@ -46,9 +46,10 @@ export function buildSeatingGroups(
   tables: SeatingTable[],
   guests: SeatingGuest[],
   { onlyAttending, excludeEmpty }: SeatingOptions,
+  choices: SeatChoices,
 ): SeatingGroup[] {
   // Numbered from everyone, so the options never change a seat number.
-  const { seatsByGuest } = numberSeats(tables, guests);
+  const { seatsByGuest } = numberSeats(tables, guests, choices);
   const included = guests
     .filter((g) => !onlyAttending || isAttending(g))
     .sort(byName)

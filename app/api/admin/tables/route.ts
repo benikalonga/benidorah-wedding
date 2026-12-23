@@ -2,20 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
 import { tableInputSchema } from '@/lib/validation';
+import { getSeatChoices } from '@/lib/seatChoices';
 import { getSeatingSettings, tooManySeats } from '@/lib/seatingSettings';
 
 export async function GET() {
   const session = await requireAdmin();
   if (!isSession(session)) return session;
 
-  const [tables, { maxSeatsPerTable }] = await Promise.all([
+  const [tables, { maxSeatsPerTable }, seatChoices] = await Promise.all([
     prisma.table.findMany({
       include: { guests: { select: { id: true, fullName: true, type: true, tableId: true, rsvp: { select: { attending: true } } } } },
       orderBy: { tableNumber: 'asc' },
     }),
     getSeatingSettings(),
+    getSeatChoices(),
   ]);
-  return NextResponse.json({ tables, maxSeatsPerTable });
+  return NextResponse.json({ tables, maxSeatsPerTable, seatChoices });
 }
 
 export async function POST(req: NextRequest) {

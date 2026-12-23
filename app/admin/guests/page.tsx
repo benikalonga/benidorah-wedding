@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { buildInvitationWaLink } from "@/lib/invitation";
 import { headcount } from "@/lib/headcount";
 import type { Locale } from "@/lib/i18n";
+import SeatDialog, { seatNumbers } from "@/components/admin/SeatDialog";
+import { numberSeats, type SeatChoices } from "@/lib/seating";
 import WhatsAppSendButton from "@/components/admin/ui/WhatsAppSendButton";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import Button from "@/components/admin/ui/Button";
@@ -43,6 +45,7 @@ interface GuestRow {
   userHashCode: string;
   inviteCode: string;
   inviteSentAt: string | null;
+  rsvp: { attending: string } | null;
 }
 
 const emptyForm = {
@@ -83,6 +86,8 @@ function GuestsPageInner() {
     "all",
   );
   const [tableFilter, setTableFilter] = useState<"all" | string>("all");
+  const [seatChoices, setSeatChoices] = useState<SeatChoices>({});
+  const [seatGuestId, setSeatGuestId] = useState<string | null>(null);
   const [movingIds, setMovingIds] = useState<string[]>([]);
 
   async function load() {
@@ -91,6 +96,7 @@ function GuestsPageInner() {
       fetch("/api/admin/tables").then((r) => r.json()),
     ]);
     setGuests(g.guests || []);
+    setSeatChoices(t.seatChoices || {});
     setTables(
       (t.tables || []).map((x: any) => ({
         id: x.id,
@@ -131,6 +137,9 @@ function GuestsPageInner() {
     });
     return [...list].sort((a, b) => a.fullName.localeCompare(b.fullName));
   }, [guests, query, typeFilter, sideFilter, tableFilter]);
+
+  // The numbers guests are shown once they check in.
+  const seating = useMemo(() => numberSeats(tables, guests ?? [], seatChoices), [tables, guests, seatChoices]);
 
   const hasActiveFilter =
     !!query ||
@@ -297,6 +306,49 @@ function GuestsPageInner() {
     );
   }
 
+  function seatButton(g: GuestRow) {
+    const seats = seating.seatsByGuest.get(g.id);
+    if (!seats)
+      return (
+        <span className="text-charcoal/35" title="Only guests who said yes have a seat">
+          —
+        </span>
+      );
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="whitespace-nowrap"
+        title="Change seat number"
+        aria-label={`Change seat ${seatNumbers(seats)} for ${g.fullName}`}
+        onClick={() => setSeatGuestId(g.id)}
+      >
+        {seatNumbers(seats)}
+      </Button>
+    );
+  }
+
+  function seatDialog() {
+    const g = guests?.find((x) => x.id === seatGuestId);
+    const table = g && seating.tables.find((t) => t.number === g.table.tableNumber);
+    if (!g || !table || !seating.seatsByGuest.has(g.id)) return null;
+    const entry = (x: GuestRow) => ({
+      id: x.id,
+      name: x.fullName + (x.partnerName ? ` & ${x.partnerName}` : ""),
+      seats: seating.seatsByGuest.get(x.id)!,
+    });
+    return (
+      <SeatDialog
+        key={g.id}
+        guest={entry(g)}
+        table={table}
+        tableGuests={guests!.filter((x) => x.tableId === g.tableId && seating.seatsByGuest.has(x.id)).map(entry)}
+        onClose={() => setSeatGuestId(null)}
+        onSaved={load}
+      />
+    );
+  }
+
   function GuestActions({ g }: { g: GuestRow }) {
     return (
       <div className="flex flex-nowrap items-center gap-1.5">
@@ -459,12 +511,13 @@ function GuestsPageInner() {
                   <Th className="w-12" count={headcount(filtered)}>
                     No
                   </Th>
-                  <Th className="min-w-[12rem]">Name</Th>
+                  <Th className="min-w-[10rem]">Name</Th>
                   <Th>Phone</Th>
                   <Th>Code</Th>
                   <Th>Side</Th>
                   <Th>Table</Th>
-                  <Th>Invitation sent</Th>
+                  <Th>Seat</Th>
+                  <Th>Invited</Th>
                   <Th>Actions</Th>
                 </Tr>
               </Thead>
@@ -472,7 +525,7 @@ function GuestsPageInner() {
                 {filtered.map((g, i) => (
                   <Tr key={g.id}>
                     <Td className="text-charcoal/40">{i + 1}</Td>
-                    <Td className="min-w-[12rem] font-medium">
+                    <Td className="min-w-[10rem] font-medium">
                       <div className="flex items-center gap-2">
                         {g.type === "couple" && (
                           <Badge tone="green">Couple</Badge>
@@ -493,6 +546,7 @@ function GuestsPageInner() {
                       </Badge>
                     </Td>
                     <Td>{tableSelect(g)}</Td>
+                    <Td>{seatButton(g)}</Td>
                     <Td>
                       {g.inviteSentAt ? (
                         <Badge tone="green">
@@ -533,6 +587,12 @@ function GuestsPageInner() {
                     {g.guestSide}
                   </Badge>
                   {tableSelect(g)}
+                  {seating.seatsByGuest.has(g.id) && (
+                    <>
+                      <span className="text-xs text-charcoal/60">Seat</span>
+                      {seatButton(g)}
+                    </>
+                  )}
                   {g.inviteSentAt && (
                     <Badge tone="green">
                       Invitation sent {new Date(g.inviteSentAt).toLocaleDateString()}
@@ -547,6 +607,8 @@ function GuestsPageInner() {
           </div>
         </>
       )}
+
+      {seatDialog()}
 
       <Dialog
         open={dialogOpen}

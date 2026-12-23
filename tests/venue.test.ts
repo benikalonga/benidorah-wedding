@@ -22,7 +22,7 @@ describe('Admin venue plan', () => {
       guest('Cleo', 2),
       guest('Anna', 1, { type: 'couple', partnerName: 'Ben' }),
       guest('Dan', 1, { type: 'couple' }),
-    ]);
+    ], {});
     expect(occupants.map((o) => [o.seat, o.table, o.name])).toEqual([
       [1, 1, 'Anna'],
       [2, 1, 'Ben'],
@@ -32,12 +32,18 @@ describe('Admin venue plan', () => {
     ]);
   });
 
+  it('shows the seats an admin chose', () => {
+    const guests = [guest('Anna', 1, { type: 'couple', partnerName: 'Ben' }), guest('Dan', 1)];
+    const { occupants } = buildVenue(tables, guests, { t1: { Anna: [0, 2], Dan: [1] } });
+    expect(occupants.map((o) => o.name)).toEqual(['Anna', 'Dan', 'Ben']);
+  });
+
   it('seats tables outside too, and lists apart who is present without a seat', () => {
     const { occupants, presentWithoutSeat } = buildVenue(tables, [
       guest('Outside', 14),
       guest('Walk-in', 1, { rsvp: null, presentAt: '2026-12-23T12:00:00Z' }),
       guest('Absent', 1, { rsvp: null }),
-    ]);
+    ], {});
     expect(occupants.map((o) => [o.table, o.name])).toEqual([[14, 'Outside']]);
     expect(presentWithoutSeat.map((g) => g.id)).toEqual(['Walk-in']);
   });

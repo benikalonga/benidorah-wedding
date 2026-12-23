@@ -1,6 +1,6 @@
 // The seating plan as the admin sees it: who is on each chair, and who has arrived.
 
-import { numberSeats, type PlanTable } from './seating';
+import { numberSeats, type PlanTable, type SeatChoices } from './seating';
 
 export interface VenueGuest {
   id: string;
@@ -31,8 +31,8 @@ export interface Venue {
   presentWithoutSeat: VenueGuest[];
 }
 
-export function buildVenue(tables: { id: string; tableNumber: number }[], guests: VenueGuest[]): Venue {
-  const { tables: planTables, seatsByGuest } = numberSeats(tables, guests);
+export function buildVenue(tables: { id: string; tableNumber: number }[], guests: VenueGuest[], choices: SeatChoices): Venue {
+  const { tables: planTables, seatsByGuest } = numberSeats(tables, guests, choices);
   const numberOf = new Map(tables.map((t) => [t.id, t.tableNumber]));
   const occupants = guests
     .flatMap((guest) =>

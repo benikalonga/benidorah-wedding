@@ -7,6 +7,7 @@ import Skeleton from '@/components/admin/ui/Skeleton';
 import DropdownMenu from '@/components/admin/ui/DropdownMenu';
 import { IconChevronLeft, IconExpand, IconTable, IconX, IconZoomOut } from '@/components/admin/ui/icons';
 import { buildVenue, type Occupant, type Venue, type VenueGuest } from '@/lib/venue';
+import type { SeatChoices } from '@/lib/seating';
 import VenuePlan2D from './VenuePlan2D';
 import VenuePlan3D from './VenuePlan3D';
 
@@ -23,7 +24,7 @@ interface Selection {
 
 /** The room in 3D or 2D with everyone's seat; `fullScreen` fills the window with it. */
 export default function VenuePlan({ fullScreen, onFullScreen }: { fullScreen: boolean; onFullScreen: (on: boolean) => void }) {
-  const [data, setData] = useState<{ tables: { id: string; tableNumber: number }[]; guests: VenueGuest[] } | null>(null);
+  const [data, setData] = useState<{ tables: { id: string; tableNumber: number }[]; guests: VenueGuest[]; seatChoices: SeatChoices } | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState<'3d' | '2d'>('3d');
   const [no3d, setNo3d] = useState(false);
@@ -40,7 +41,7 @@ export default function VenuePlan({ fullScreen, onFullScreen }: { fullScreen: bo
           return res.json();
         }),
       );
-      setData({ tables: t.tables, guests: g.guests });
+      setData({ tables: t.tables, guests: g.guests, seatChoices: t.seatChoices ?? {} });
       setFailed(false);
     } catch {
       setFailed(true);
@@ -71,7 +72,7 @@ export default function VenuePlan({ fullScreen, onFullScreen }: { fullScreen: bo
     };
   }, [fullScreen, onFullScreen]);
 
-  const venue = useMemo(() => data && buildVenue(data.tables, data.guests), [data]);
+  const venue = useMemo(() => data && buildVenue(data.tables, data.guests, data.seatChoices), [data]);
   const person = venue?.occupants.find(
     (o) => o.guest.id === selection?.guestId && o.name === selection.name && o.table === selection.table,
   );

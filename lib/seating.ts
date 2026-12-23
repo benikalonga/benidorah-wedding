@@ -45,20 +45,46 @@ export interface PlanTable {
   seats: number;
 }
 
-/** Seats are numbered 1, 2, 3… through the tables in order, guests A–Z at each. */
-export function numberSeats(tables: NumberedTable[], guests: NumberedGuest[]) {
+/** Chairs an admin gave guests: table id → guest id → places at that table, from 0. */
+export type SeatChoices = Record<string, Record<string, number[]>>;
+
+/**
+ * Seats are numbered 1, 2, 3… through the tables in order. At each table guests
+ * get the chairs an admin chose for them, and the others fill the rest A–Z.
+ */
+export function numberSeats(tables: NumberedTable[], guests: NumberedGuest[], choices: SeatChoices) {
   const seatsByGuest = new Map<string, number[]>();
   const planTables: PlanTable[] = [];
   let next = 1;
   for (const table of [...tables].sort((a, b) => a.tableNumber - b.tableNumber)) {
     const firstSeat = next;
-    for (const guest of guests.filter((g) => g.tableId === table.id).sort(byName)) {
-      const count = seatsNeeded(guest);
-      if (count) seatsByGuest.set(guest.id, Array.from({ length: count }, () => next++));
-    }
+    const seated = guests.filter((g) => g.tableId === table.id && seatsNeeded(g)).sort(byName);
+    next += seated.reduce((sum, g) => sum + seatsNeeded(g), 0);
+
+    const free = new Set(Array.from({ length: next - firstSeat }, (_, i) => i));
+    const chosen = seated.map((g) =>
+      // Skips chairs that are gone since, e.g. when someone was moved to another table.
+      (choices[table.id]?.[g.id] ?? []).slice(0, seatsNeeded(g)).filter((chair) => free.delete(chair)),
+    );
+    seated.forEach((g, i) => {
+      const rest = [...free].slice(0, seatsNeeded(g) - chosen[i].length);
+      rest.forEach((chair) => free.delete(chair));
+      seatsByGuest.set(g.id, [...chosen[i], ...rest].sort((a, b) => a - b).map((chair) => firstSeat + chair));
+    });
     planTables.push({ number: table.tableNumber, firstSeat, seats: next - firstSeat });
   }
   return { tables: planTables, seatsByGuest };
+}
+
+/** Everyone's seats at a table once `guestId` takes `wanted`: whoever had those gets the seats left free. */
+export function swapSeats(seats: Map<string, number[]>, guestId: string, wanted: number[]): Map<string, number[]> {
+  const vacated = (seats.get(guestId) ?? []).filter((s) => !wanted.includes(s));
+  return new Map(
+    [...seats].map(([id, own]) => [
+      id,
+      (id === guestId ? [...wanted] : own.map((s) => (wanted.includes(s) ? vacated.shift()! : s))).sort((a, b) => a - b),
+    ]),
+  );
 }
 
 /** What a guest's phone receives: every table's numbers, but nobody else's name. */
