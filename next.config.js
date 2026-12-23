@@ -3,6 +3,8 @@ const withPWA = require('next-pwa')({
   disable: process.env.NODE_ENV === 'development',
   register: true,
   skipWaiting: true,
+  // The programme PDFs are opened from a message, not by every visitor.
+  publicExcludes: ['!noprecache/**/*', '!files/**/*'],
   fallbacks: { document: '/offline' },
   runtimeCaching: [
     {

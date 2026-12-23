@@ -3,17 +3,23 @@ import { nanoid } from 'nanoid';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
 import { guestInputSchema } from '@/lib/validation';
+import { getProgrammeSentTimes } from '@/lib/programmeSent';
 import { generateUniqueInviteCode } from '@/lib/inviteCode';
 
 export async function GET() {
   const session = await requireAdmin();
   if (!isSession(session)) return session;
 
-  const guests = await prisma.guest.findMany({
-    include: { table: true, rsvp: true },
-    orderBy: { createdAt: 'desc' },
+  const [guests, programmeSent] = await Promise.all([
+    prisma.guest.findMany({
+      include: { table: true, rsvp: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+    getProgrammeSentTimes(),
+  ]);
+  return NextResponse.json({
+    guests: guests.map((g) => ({ ...g, programmeSentAt: programmeSent.get(g.id) ?? null })),
   });
-  return NextResponse.json({ guests });
 }
 
 export async function POST(req: NextRequest) {

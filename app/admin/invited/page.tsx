@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
-import { buildInvitationWaLink, buildReminderWaLink } from '@/lib/invitation';
+import { buildProgrammeWaLink } from '@/lib/invitation';
 import { guestHeads, headcount } from '@/lib/headcount';
 import { buildExcelSheet, buildWhatsAppList } from '@/lib/guestExport';
 import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient';
@@ -20,7 +20,7 @@ import Card from '@/components/admin/ui/Card';
 import EmptyState from '@/components/admin/ui/EmptyState';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { Input, Select } from '@/components/admin/ui/form';
-import { IconMail, IconSearch, IconCheck, IconBell, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
+import { IconMail, IconSearch, IconCheck, IconDownload, IconWhatsApp } from '@/components/admin/ui/icons';
 
 interface GuestRow {
   id: string;
@@ -34,7 +34,7 @@ interface GuestRow {
   inviteCode: string;
   linkOpenedAt: string | null;
   inviteSentAt: string | null;
-  reminderSentAt: string | null;
+  programmeSentAt: string | null;
   presentAt: string | null;
   rsvp: {
     attending: string;
@@ -242,38 +242,19 @@ function InvitedPageInner() {
     router.replace(pathname);
   }
 
-  async function handleResend(g: GuestRow, locale: Locale) {
-    // Same as the Guests page's "Send Invitation" button — a plain wa.me
-    // "click to chat" link (with the guest's personal /<hash>/<locale> RSVP
-    // link pre-filled), opened for the admin to review and send personally.
-    // We still record the click below as "invite sent" — there's no
-    // delivery receipt from wa.me, so this marks that the admin sent it,
-    // not that WhatsApp delivered it.
-    window.open(buildInvitationWaLink(g, locale), '_blank', 'noopener,noreferrer');
-    const res = await fetch(`/api/admin/guests/${g.id}/save-the-date`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sent: true }),
-    });
-    if (!res.ok) {
-      toast.error("Opened WhatsApp, but couldn't record it as sent");
-      return;
-    }
-    load();
+  // A plain wa.me link that opens the admin's own WhatsApp with the message
+  // ready. There's no delivery receipt, so blue means "opened", not "delivered".
+  async function handleProgramme(g: GuestRow, locale: Locale) {
+    window.open(buildProgrammeWaLink(g, locale), '_blank', 'noopener,noreferrer');
+    if (!(await recordProgramme(g, true))) toast.error("Opened WhatsApp, but couldn't record the programme as sent");
   }
 
-  // Same wa.me flow as handleResend; recording it turns the button blue.
-  async function handleReminder(g: GuestRow, locale: Locale) {
-    window.open(buildReminderWaLink(g, locale), '_blank', 'noopener,noreferrer');
-    if (!(await recordReminder(g, true))) toast.error("Opened WhatsApp, but couldn't record the reminder as sent");
+  async function clearProgramme(g: GuestRow) {
+    if (!(await recordProgramme(g, false))) toast.error("Couldn't mark the programme as not sent");
   }
 
-  async function clearReminder(g: GuestRow) {
-    if (!(await recordReminder(g, false))) toast.error("Couldn't mark the reminder as not sent");
-  }
-
-  async function recordReminder(g: GuestRow, sent: boolean): Promise<boolean> {
-    const res = await fetch(`/api/admin/guests/${g.id}/reminder`, {
+  async function recordProgramme(g: GuestRow, sent: boolean): Promise<boolean> {
+    const res = await fetch(`/api/admin/guests/${g.id}/programme`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sent }),
@@ -334,7 +315,7 @@ function InvitedPageInner() {
 
   // Same colored pill as the read-only Badge (reuses its exact tone
   // classes) but clickable, with a chevron hinting it opens a menu — the
-  // "Resend" WhatsAppSendButton popup is the style reference for the menu.
+  // "Send Programme" WhatsAppSendButton popup is the style reference for the menu.
   function AttendingBadgeMenu({ g }: { g: GuestRow }) {
     const current = g.rsvp?.attending ?? 'pending';
     const isUpdating = updatingId === g.id;
@@ -378,14 +359,12 @@ function InvitedPageInner() {
 
   function GuestActions({ g }: { g: GuestRow }) {
     return (
-      <div className="flex flex-nowrap items-center gap-1.5">
-        <WhatsAppSendButton label="Resend" onSend={(locale) => handleResend(g, locale)} />
+      <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
         <WhatsAppSendButton
-          label="Reminder"
-          icon={<IconBell width={14} height={14} />}
-          onSend={(locale) => handleReminder(g, locale)}
-          sentAt={g.reminderSentAt}
-          onClearSent={() => clearReminder(g)}
+          label="Send Programme"
+          onSend={(locale) => handleProgramme(g, locale)}
+          sentAt={g.programmeSentAt}
+          onClearSent={() => clearProgramme(g)}
         />
         {g.presentAt ? (
           <button

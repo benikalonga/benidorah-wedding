@@ -1,6 +1,6 @@
 // Invitation WhatsApp message builder for the admin Guests page's "Send
-// Invitation" button and the Invited/RSVPs page's "Resend" and "Reminder"
-// buttons.
+// Invitation" button and the Invited/RSVPs page's "Resend", "Reminder"
+// and "Send Programme" buttons.
 //
 // This deliberately does NOT go through the WhatsApp Cloud API (see the
 // removed lib/whatsapp.ts) — it builds a plain wa.me "click to chat" link
@@ -123,6 +123,26 @@ const REMINDER_BUILDERS: Record<
     `Avec tout notre amour,\nBeni & Dorah`,
 };
 
+// A wa.me link can't attach a file, so the PDF goes in as a link that opens it.
+// The page comes first: WhatsApp previews the first link in a message.
+const PROGRAMME_BUILDERS: Record<
+  Locale,
+  (greeting: string, name: string, countdown: string, page: string, pdf: string) => string
+> = {
+  en: (greeting, name, countdown, page, pdf) =>
+    `${greeting} ${name}!\n\n` +
+    `${countdown} Here is the programme of our wedding.\n\n` +
+    `View it online: ${page}\n\n` +
+    `Open the PDF: ${pdf}\n\n` +
+    `With all our love,\nBeni & Dorah`,
+  fr: (greeting, name, countdown, page, pdf) =>
+    `${greeting} ${name} !\n\n` +
+    `${countdown} Voici le programme de notre mariage.\n\n` +
+    `Le voir en ligne : ${page}\n\n` +
+    `Ouvrir le PDF : ${pdf}\n\n` +
+    `Avec tout notre amour,\nBeni & Dorah`,
+};
+
 /**
  * The guest's personal link, carrying the language the invite was sent in
  * so the site opens in that language by default — `/<hash>/<locale>`.
@@ -160,6 +180,20 @@ export function buildReminderMessage(
   );
 }
 
+export function buildProgrammeMessage(
+  guest: InvitationGuest,
+  locale: Locale,
+  now: Date = new Date(),
+): string {
+  return PROGRAMME_BUILDERS[locale](
+    reminderGreeting(locale, now),
+    greetingName(guest),
+    countdown(locale, now),
+    `${SITE_URL}/programme?lang=${locale}`,
+    `${SITE_URL}/files/beni-dorah-programme-${locale}.pdf`,
+  );
+}
+
 // wa.me expects digits only — country code first, no "+", spaces, or dashes.
 function buildWaLink(phoneNumber: string, message: string): string {
   const digits = phoneNumber.replace(/\D/g, "");
@@ -178,4 +212,11 @@ export function buildReminderWaLink(
   locale: Locale,
 ): string {
   return buildWaLink(guest.phoneNumber, buildReminderMessage(guest, locale));
+}
+
+export function buildProgrammeWaLink(
+  guest: InvitationGuest,
+  locale: Locale,
+): string {
+  return buildWaLink(guest.phoneNumber, buildProgrammeMessage(guest, locale));
 }

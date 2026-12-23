@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
+import { markProgrammeSent } from '@/lib/programmeSent';
 import { guestInputSchema } from '@/lib/validation';
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -22,5 +23,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   if (!isSession(session)) return session;
 
   await prisma.guest.delete({ where: { id: params.id } });
+  await markProgrammeSent(params.id, false);
   return NextResponse.json({ ok: true });
 }

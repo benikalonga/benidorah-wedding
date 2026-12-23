@@ -1,8 +1,11 @@
+import { existsSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   buildInvitationUrl,
   buildInvitationMessage,
   buildInvitationWaLink,
+  buildProgrammeMessage,
+  buildProgrammeWaLink,
   buildReminderMessage,
   buildReminderWaLink,
 } from '@/lib/invitation';
@@ -79,5 +82,28 @@ describe('Reminder message', () => {
 
   it('builds a wa.me link', () => {
     expect(buildReminderWaLink(guest, 'fr')).toMatch(/^https:\/\/wa\.me\/27821234567\?text=/);
+  });
+});
+
+describe('Programme message', () => {
+  const weddingMorning = new Date(2026, 11, 23, 9, 0);
+
+  it.each(['en', 'fr'] as const)('links the %s page first, then a PDF that exists', (locale) => {
+    const message = buildProgrammeMessage(guest, locale, weddingMorning);
+    const links = message.match(/https?:\/\/\S+/g)!;
+    expect(links).toEqual([
+      `http://localhost:3000/programme?lang=${locale}`,
+      `http://localhost:3000/files/beni-dorah-programme-${locale}.pdf`,
+    ]);
+    expect(existsSync(`public${new URL(links[1]).pathname}`)).toBe(true);
+  });
+
+  it('opens with the usual greeting', () => {
+    expect(buildProgrammeMessage(guest, 'en', weddingMorning)).toMatch(/^Good day Thandiwe Nkosi!\n\nToday is the day!/);
+    expect(buildProgrammeMessage(guest, 'fr', weddingMorning)).toMatch(/^Bonjour Thandiwe Nkosi !/);
+  });
+
+  it('builds a wa.me link', () => {
+    expect(buildProgrammeWaLink(guest, 'en')).toMatch(/^https:\/\/wa\.me\/27821234567\?text=/);
   });
 });
