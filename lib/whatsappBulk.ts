@@ -12,7 +12,7 @@ export function defaultWeddingWhatsApp(): string {
   return [
     'Dear family and friends,',
     'Thank you from the bottom of our hearts for celebrating our wedding with us. Your presence, your prayers and your joy made the day unforgettable. We wish you and your loved ones a Merry Christmas, full of peace, love and blessings.',
-    `We would love to see the day through your eyes. Please share your photos and videos with us here:\n${SITE_URL}/share?lang=en`,
+    `We would love to see the day through your eyes. Please share your photos and videos of the wedding day with us here:\n${SITE_URL}/share?lang=en`,
     "With all our love,\nThe Kalongas",
   ].join('\n\n');
 }

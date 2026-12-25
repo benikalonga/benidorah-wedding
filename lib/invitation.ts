@@ -131,12 +131,12 @@ const THANKS_BUILDERS: Record<
   en: (greeting, link) =>
     `${greeting}!\n\n` +
     `Thank you from the bottom of our hearts for celebrating our wedding with us. Your presence made the day unforgettable. We wish you and your loved ones a Merry Christmas, full of peace, love and blessings.\n\n` +
-    `We would love to see the day through your eyes. Please share your photos and videos with us here: ${link}\n\n` +
+    `We would love to see the day through your eyes. Please share your photos and videos of the wedding day with us here: ${link}\n\n` +
     `With all our love,\nThe Kalongas`,
   fr: (greeting, link) =>
     `${greeting} !\n\n` +
     `Merci du fond du cœur d'avoir célébré notre mariage avec nous. Votre présence a rendu cette journée inoubliable. Nous vous souhaitons, à vous et à vos proches, un Joyeux Noël rempli de paix, d'amour et de bénédictions.\n\n` +
-    `Nous aimerions revivre cette journée à travers vos yeux. Partagez vos photos et vidéos avec nous ici : ${link}\n\n` +
+    `Nous aimerions revivre cette journée à travers vos yeux. Partagez avec nous vos photos et vidéos du jour du mariage ici : ${link}\n\n` +
     `Avec tout notre amour,\nLes Kalonga`,
 };
 
