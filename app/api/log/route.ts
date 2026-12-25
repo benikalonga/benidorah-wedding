@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { activityLogSchema } from '@/lib/validation';
+import { getShareGuest } from '@/lib/shareSession';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 
 // Public, fire-and-forget activity tracking — called from the browser on
@@ -28,7 +29,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
-    const { guestId, action, path, metadata } = parsed.data;
+    const { action, path, metadata } = parsed.data;
+    // The photo page never tells the browser who the guest is; their session cookie does.
+    const guestId = parsed.data.guestId ?? (await getShareGuest())?.id;
 
     // Resolved server-side from the id rather than trusting a client-supplied
     // name — a visitor's own browser could otherwise report any name it

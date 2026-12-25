@@ -15,14 +15,19 @@ import type { SharedMoment } from '@/lib/momentGroups';
 import { locateSeat, type SeatPlan } from '@/lib/seating';
 import FindInvitation from './FindInvitation';
 import MomentsBoard from './MomentsBoard';
+import ThanksHero from './ThanksHero';
 
 export interface ShareGuest {
   name: string;
   groupKey: string;
-  present: boolean;
+  /** Checked in, or the wedding is over: then everyone invited can share. */
+  canShare: boolean;
 }
 
-/** Once the admin's opening date has passed: who are you → are you here → your seat and the photos. */
+/**
+ * Once the admin's opening date has passed: who are you → are you here → your seat and the photos.
+ * After the wedding there is only one question left: who are you.
+ */
 export default function SharePage({
   window,
   opensAt,
@@ -36,7 +41,7 @@ export default function SharePage({
   requireVenue: boolean;
   guest: ShareGuest | null;
   moments: SharedMoment[];
-  /** Once the guest is checked in. */
+  /** Once the guest is checked in, on the wedding day. */
   seatPlan: SeatPlan | null;
 }) {
   const { t, locale } = useLocale();
@@ -56,7 +61,8 @@ export default function SharePage({
     router.refresh();
   }
 
-  const ready = !!guest?.present && window !== 'early';
+  const over = window === 'over';
+  const ready = !!guest?.canShare && window !== 'early';
   const step = window === 'open' && !ready ? (guest ? 2 : 1) : null;
   const inGallery = useInGallery(ready);
 
@@ -70,10 +76,13 @@ export default function SharePage({
       </header>
 
       <div className={`mx-auto max-w-5xl px-5 pt-4 sm:px-8 ${ready ? 'pb-32' : 'pb-20'}`}>
+        {over && <ThanksHero name={guest?.name} />}
         <div className="text-center">
-          <h1 className="section-title text-4xl text-onyx sm:text-5xl">
-            {guest ? t('guide.helloTitle').replace('{name}', guest.name) : t('guide.title')}
-          </h1>
+          {!over && (
+            <h1 className="section-title text-4xl text-onyx sm:text-5xl">
+              {guest ? t('guide.helloTitle').replace('{name}', guest.name) : t('guide.title')}
+            </h1>
+          )}
           {guest && (
             <button
               type="button"
@@ -84,7 +93,7 @@ export default function SharePage({
             </button>
           )}
           {step === 1 && <p className="mx-auto mt-3 max-w-md text-base text-charcoal/80">{t('guide.intro')}</p>}
-          {ready && <p className="mx-auto mt-1 max-w-md text-base text-charcoal/80">{t('guide.ready')}</p>}
+          {ready && !over && <p className="mx-auto mt-1 max-w-md text-base text-charcoal/80">{t('guide.ready')}</p>}
         </div>
 
         {step && (
@@ -96,6 +105,13 @@ export default function SharePage({
             </div>
             <p className="mt-3 text-sm text-charcoal/80">{t('guide.step').replace('{step}', String(step))}</p>
             <h2 className="section-title mt-1 text-2xl text-onyx">{t(step === 1 ? 'guide.findTitle' : 'guide.presentTitle')}</h2>
+          </div>
+        )}
+
+        {over && !guest && (
+          <div className="mx-auto mt-10 max-w-md text-center">
+            <h2 className="section-title text-2xl text-onyx">{t('guide.shareTitle')}</h2>
+            <p className="mt-2 text-base text-charcoal/80">{t('thanks.findOnce')}</p>
           </div>
         )}
 
@@ -112,12 +128,10 @@ export default function SharePage({
           </p>
         ) : !guest ? (
           <FindInvitation onFound={() => router.refresh()} />
-        ) : !guest.present ? (
+        ) : !ready ? (
           <div className="hairline-gold mx-auto mt-6 flex max-w-md flex-col items-center gap-6 p-8 text-center">
-            <p className="text-base text-charcoal/80">{t(window === 'over' ? 'checkIn.over' : 'guide.present')}</p>
-            {window === 'open' && (
-              <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={handlePresent} />
-            )}
+            <p className="text-base text-charcoal/80">{t('guide.present')}</p>
+            <CheckInButton initialPresent={false} requireVenue={requireVenue} onPresent={handlePresent} />
           </div>
         ) : (
           <>
@@ -158,7 +172,7 @@ export default function SharePage({
           </>
         )}
       </div>
-      {ready && <GuestMenu seatHref="/share/seat" shareHref="/share" active={inGallery ? 'gallery' : 'photos'} />}
+      {ready && <GuestMenu seatHref={over ? undefined : '/share/seat'} shareHref="/share" active={inGallery ? 'gallery' : 'photos'} />}
     </main>
   );
 }

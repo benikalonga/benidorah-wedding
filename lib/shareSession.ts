@@ -15,7 +15,8 @@ const SECRET = process.env.JWT_SECRET || 'dev-only-insecure-secret';
 const KEY = createHash('sha256').update(`share:${SECRET}`).digest();
 
 const COOKIE_NAME = 'benidorah_share';
-const SESSION_DAYS = 60;
+// Guests find their invitation once, then come back for a year without being asked again.
+const SESSION_DAYS = 365;
 
 /** `pick` is a search result, good for a few minutes; `session` is the cookie. */
 type Purpose = 'pick' | 'session';

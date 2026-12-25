@@ -4,6 +4,7 @@ import { storeGuestUpload } from '@/lib/media';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { sanitizeText } from '@/lib/validation';
 import { broadcast } from '@/lib/realtime';
+import { getCheckInSettings } from '@/lib/checkInSettings';
 import { getShareGuest } from '@/lib/shareSession';
 import { getLatestMomentGroups, toPublicMoment } from '@/lib/moments';
 import { GROUPS_PER_PAGE } from '@/lib/momentGroups';
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   // produce a valid one. Anonymous requests (no/garbage hash) never
   // reach storeGuestUpload at all.
   // The QR-code page (/share) has no hash: there the guest comes from its
-  // session cookie, and must have checked in first.
+  // session cookie, and must have checked in first, until the wedding is over.
   const guest = userHashCode ? await prisma.guest.findUnique({ where: { userHashCode } }) : await getShareGuest();
   if (!guest) {
     return NextResponse.json(
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
-  if (!userHashCode && !guest.presentAt) {
+  if (!userHashCode && !guest.presentAt && (await getCheckInSettings()).window !== 'over') {
     return NextResponse.json({ error: 'Please confirm you are present first.' }, { status: 403 });
   }
 

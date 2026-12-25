@@ -270,6 +270,14 @@ const en = {
     deleted: "Deleted.",
     deleteFailed: "It couldn't be deleted. Please check your connection and try again.",
   },
+  thanks: {
+    title: "Thank you for celebrating with us",
+    titleName: "Thank you, {name}",
+    text: "Your presence made our wedding day unforgettable. We wish you and your loved ones a joyful and blessed Christmas.",
+    signature: "The Kalonga's Family",
+    findOnce: "Find your invitation once. This phone will remember you next time.",
+    pictureAlt: "Beni and Dorah under a Christmas garland",
+  },
   share: {
     opensOn: "This page opens on {date}. See you there!",
     notYou: "Not you?",
@@ -565,6 +573,14 @@ const fr: typeof en = {
     deleteHint: "Les invités ne le verront plus ici.",
     deleted: "Supprimé.",
     deleteFailed: "La suppression a échoué. Vérifiez votre connexion et réessayez.",
+  },
+  thanks: {
+    title: "Merci d'avoir célébré avec nous",
+    titleName: "Merci, {name}",
+    text: "Votre présence a rendu notre mariage inoubliable. Nous vous souhaitons, à vous et à vos proches, un Noël rempli de joie et de bénédictions.",
+    signature: "La famille Kalonga",
+    findOnce: "Trouvez votre invitation une seule fois. Ce téléphone se souviendra de vous.",
+    pictureAlt: "Beni et Dorah sous une guirlande de Noël",
   },
   share: {
     opensOn: "Cette page ouvre le {date}. À très bientôt !",

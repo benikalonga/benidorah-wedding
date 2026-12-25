@@ -1,15 +1,13 @@
 // Bulk SMS from the admin Invited/RSVPs page — the parts shared by the
 // browser (preview, counts) and the server (lib/africasTalking.ts).
 
-import { SITE_COPY } from './content';
-
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://benidorah.com';
 
 /** Starting text for the Send SMS popup, editable before sending. Must fit in one SMS. */
 export function defaultWeddingSms(): string {
   return (
-    `Warm greetings from Beni & Dorah! Our wedding: Wed 23 Dec 2026, ${SITE_COPY.ceremony.time}, ` +
-    `${SITE_COPY.venueName}, 236 1st Rd, De Deur. Info: ${SITE_URL} See you there!`
+    'Thank you for celebrating with us, and Merry Christmas! Please share your photos: ' +
+    `${SITE_URL}/share?lang=en The Kalonga's Family`
   );
 }
 

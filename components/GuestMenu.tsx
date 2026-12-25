@@ -34,7 +34,7 @@ const LABELS: Record<GuestMenuItem, string> = {
 };
 
 /**
- * What a checked-in guest can do, at the bottom of every page they can reach,
+ * What a checked-in guest (after the wedding, any guest) can do, at the bottom of every page they can reach,
  * so there is always a way on. Pages keep `pb-28` free for it, or use it `inline`.
  */
 export default function GuestMenu({
@@ -43,7 +43,8 @@ export default function GuestMenu({
   active,
   inline = false,
 }: {
-  seatHref: string;
+  /** Left out after the wedding. */
+  seatHref?: string;
   /** The page with the photo picker (#photos) and everyone's photos (#gallery). */
   shareHref: string;
   active?: GuestMenuItem;
@@ -53,7 +54,7 @@ export default function GuestMenu({
   const { t } = useLocale();
   const { logAction } = useActivityLog();
   const links: [GuestMenuItem, string][] = [
-    ['seat', seatHref],
+    ...(seatHref ? ([['seat', seatHref]] as [GuestMenuItem, string][]) : []),
     ['photos', `${shareHref}#photos`],
     ['gallery', `${shareHref}#gallery`],
   ];
@@ -63,7 +64,7 @@ export default function GuestMenu({
       aria-label={t('guide.menuAria')}
       className={`border-t border-ivory/20 bg-onyx pb-[env(safe-area-inset-bottom)] text-ivory ${inline ? '' : 'fixed inset-x-0 bottom-0 z-40'}`}
     >
-      <ul className="mx-auto grid max-w-xl grid-cols-3">
+      <ul className={`mx-auto grid max-w-xl ${seatHref ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {links.map(([item, href]) => (
           <li key={item}>
             <a

@@ -33,9 +33,9 @@ describe('SMS length', () => {
     expect(plainPunctuation('We can\u2019t \u201Cwait\u201D \u2014 soon\u2026')).toBe('We can\'t "wait" - soon...');
   });
 
-  it('default text has the date, time, address and link, in one SMS', () => {
+  it('default text has the thanks and the photo link, in one SMS', () => {
     const text = defaultWeddingSms();
-    for (const part of ['23 Dec 2026', '14:00', 'Suitability Gardens', '236 1st Rd', 'http']) expect(text).toContain(part);
+    for (const part of ['Thank you', 'Merry Christmas', '/share', 'Kalonga']) expect(text).toContain(part);
     expect(smsLength(text).limit).toBe(160);
     expect(fitsOneSms(text)).toBe(true);
   });
@@ -159,9 +159,9 @@ describe("Africa's Talking client", () => {
 });
 
 describe('Bulk WhatsApp text', () => {
-  it('has the full details and fits the limit', () => {
+  it('has the thanks and the photo link, and fits the limit', () => {
     const text = defaultWeddingWhatsApp();
-    for (const part of ['23 December 2026', '14:00', '18:00', 'Suitability Gardens', 'De Deur', 'google.com/maps', 'Dress code', 'http']) {
+    for (const part of ['Thank you', 'Merry Christmas', '/share', 'Kalonga']) {
       expect(text).toContain(part);
     }
     expect(bulkWhatsAppSchema.safeParse({ message: text, allAttending: true }).success).toBe(true);

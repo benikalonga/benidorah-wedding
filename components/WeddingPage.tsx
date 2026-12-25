@@ -49,7 +49,10 @@ export default async function WeddingPage({
   const seatPlan = guest?.presentAt && checkIn.window === 'open' ? await getSeatPlan(guest.id) : null;
 
   // Checked-in guests keep their menu here too, whether they came by their link or the QR code.
-  const presentGuest = checkIn.window !== 'early' && (guest ?? (await getShareGuest()))?.presentAt;
+  // After the wedding everyone invited has it, without the way to their seat.
+  const over = checkIn.window === 'over';
+  const menuGuest = checkIn.window === 'early' ? null : guest ?? (await getShareGuest());
+  const showMenu = !!menuGuest && (over || !!menuGuest.presentAt);
   const seatHref = guest ? `/${guest.userHashCode}/seat` : '/share/seat';
   const shareHref = guest ? `/${guest.userHashCode}/share` : '/share';
 
@@ -126,11 +129,11 @@ export default async function WeddingPage({
         />
         <Contact />
         <Footer />
-        <InstallPrompt aboveMenu={!!presentGuest} />
-        {presentGuest && (
+        <InstallPrompt aboveMenu={showMenu} />
+        {showMenu && (
           <>
             <div className="h-20 bg-onyx" />
-            <GuestMenu seatHref={seatHref} shareHref={shareHref} />
+            <GuestMenu seatHref={over ? undefined : seatHref} shareHref={shareHref} />
           </>
         )}
       </ActivityLogProvider>

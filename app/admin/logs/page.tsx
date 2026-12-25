@@ -7,6 +7,7 @@ import Button from '@/components/admin/ui/Button';
 import Badge from '@/components/admin/ui/Badge';
 import Card from '@/components/admin/ui/Card';
 import EmptyState from '@/components/admin/ui/EmptyState';
+import ShareVisits from '@/components/admin/ShareVisits';
 import Skeleton from '@/components/admin/ui/Skeleton';
 import { Table, Thead, Tbody, Tr, Th, Td } from '@/components/admin/ui/Table';
 import { IconLogs, IconSearch } from '@/components/admin/ui/icons';
@@ -64,9 +65,10 @@ export default function LogsPage() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
   const [actionFilter, setActionFilter] = useState('all');
-  const [viewMode, setViewMode] = useState<'list' | 'ip'>('list');
+  const [viewMode, setViewMode] = useState<'share' | 'list' | 'ip'>('share');
 
-  async function load(p: number, q: string, action: string, mode: 'list' | 'ip') {
+  async function load(p: number, q: string, action: string, mode: 'share' | 'list' | 'ip') {
+    if (mode === 'share') return; // loads by itself
     const params = new URLSearchParams({ page: String(p) });
     if (q) params.set('q', q);
     if (action !== 'all') params.set('action', action);
@@ -104,9 +106,9 @@ export default function LogsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Logs"
-        subtitle="Every tracked visit and action on the public site — guest name when opened via a personal link, IP address otherwise."
+        subtitle="Every tracked visit and action on the public site — guest name once they opened a personal link or found their invitation, IP address otherwise."
         meta={
-          data && (
+          data && viewMode !== 'share' && (
             <span className="text-sm text-charcoal/55">
               <span className="font-semibold text-onyx">{data.total}</span> total
             </span>
@@ -114,6 +116,21 @@ export default function LogsPage() {
         }
       />
 
+      <div className="inline-flex flex-wrap gap-1.5">
+        {(
+          [
+            ['share', 'Photo page visits'],
+            ['list', 'All activity'],
+            ['ip', 'Group by IP'],
+          ] as const
+        ).map(([mode, label]) => (
+          <Button key={mode} variant={viewMode === mode ? 'gold' : 'outline'} size="sm" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+
+      {viewMode !== 'share' && (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm sm:flex-1">
           <IconSearch
@@ -141,22 +158,12 @@ export default function LogsPage() {
             </option>
           ))}
         </Select>
-
-        <div className="inline-flex gap-1.5">
-          <Button
-            variant={viewMode === 'list' ? 'gold' : 'outline'}
-            size="sm"
-            onClick={() => setViewMode('list')}
-          >
-            List
-          </Button>
-          <Button variant={viewMode === 'ip' ? 'gold' : 'outline'} size="sm" onClick={() => setViewMode('ip')}>
-            Group by IP
-          </Button>
-        </div>
       </div>
+      )}
 
-      {data === null ? (
+      {viewMode === 'share' ? (
+        <ShareVisits />
+      ) : data === null ? (
         <div className="space-y-2">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
