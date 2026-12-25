@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
+import { getAbsentTimes } from '@/lib/absent';
 import { CLOSES_AT } from '@/lib/checkIn';
 import { guestDisplayName } from '@/lib/guestExport';
 import { isAttending } from '@/lib/seating';
@@ -12,7 +13,7 @@ export async function GET() {
 
   const since = { gte: new Date(CLOSES_AT) };
   const visits = { path: '/share', createdAt: since };
-  const [guests, byGuest, ips, moments] = await Promise.all([
+  const [guests, byGuest, ips, moments, absent] = await Promise.all([
     prisma.guest.findMany({
       select: { id: true, fullName: true, partnerName: true, phoneNumber: true, presentAt: true, rsvp: { select: { attending: true } } },
       orderBy: { fullName: 'asc' },
@@ -25,6 +26,7 @@ export async function GET() {
     }),
     prisma.activityLog.groupBy({ by: ['ipAddress', 'guestId'], where: visits }),
     prisma.moment.groupBy({ by: ['guestId'], where: { createdAt: since, guestId: { not: null }, deletedByGuestAt: null }, _count: { _all: true } }),
+    getAbsentTimes(),
   ]);
 
   const seen = new Map(byGuest.map((v) => [v.guestId, v]));
@@ -44,7 +46,7 @@ export async function GET() {
       }))
       .sort((a, b) => b.lastSeen!.getTime() - a.lastSeen!.getTime()),
     notOpened: guests
-      .filter((g) => !seen.has(g.id) && (g.presentAt || isAttending(g)))
+      .filter((g) => !seen.has(g.id) && (g.presentAt || (isAttending(g) && !absent.has(g.id))))
       .map((g) => ({ id: g.id, name: guestDisplayName(g), phoneNumber: g.phoneNumber })),
     unknown: new Set(ips.filter((v) => !v.guestId && !known.has(v.ipAddress)).map((v) => v.ipAddress)).size,
   });

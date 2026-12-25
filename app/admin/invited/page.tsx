@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
-import { buildProgrammeWaLink } from '@/lib/invitation';
+import { buildThanksWaLink } from '@/lib/invitation';
 import { guestHeads, headcount } from '@/lib/headcount';
 import { buildExcelSheet, buildWhatsAppList } from '@/lib/guestExport';
 import { datedFileName, downloadXlsx, shareOnWhatsApp } from '@/lib/exportClient';
@@ -34,8 +34,10 @@ interface GuestRow {
   inviteCode: string;
   linkOpenedAt: string | null;
   inviteSentAt: string | null;
-  programmeSentAt: string | null;
+  thanksSentAt: string | null;
   presentAt: string | null;
+  /** Set by an admin; never together with presentAt. */
+  absentAt: string | null;
   rsvp: {
     attending: string;
     allergyComment: string | null;
@@ -47,6 +49,8 @@ interface GuestRow {
 
 type AttendingFilter = 'all' | 'responded' | 'attending' | 'yes' | 'one_only' | 'declined' | 'pending';
 type YesNoFilter = 'all' | 'yes' | 'no';
+type Attendance = 'present' | 'absent' | null;
+type PresentFilter = 'all' | 'yes' | 'absent' | 'unmarked';
 type SideFilter = 'all' | 'groom' | 'bride';
 type SortKey = 'alpha' | 'invited' | 'updated';
 
@@ -58,6 +62,17 @@ const ATTENDING_FILTER_LABEL: Record<Exclude<AttendingFilter, 'all'>, string> = 
   declined: 'Declined',
   pending: 'Pending',
 };
+
+const PRESENT_FILTER_LABEL: Record<Exclude<PresentFilter, 'all'>, string> = {
+  yes: 'Present',
+  absent: 'Absent',
+  unmarked: 'Not marked yet',
+};
+
+function attendanceOf(g: GuestRow): Attendance {
+  if (g.presentAt) return 'present';
+  return g.absentAt ? 'absent' : null;
+}
 
 // Newest first; rows without that date go to the bottom, A–Z among themselves.
 function byDateDesc(a: string | null | undefined, b: string | null | undefined) {
@@ -108,6 +123,14 @@ function attendingOptionsFor(type: 'single' | 'couple') {
       ];
 }
 
+function IconChevron() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 export default function InvitedPage() {
   return (
     <Suspense fallback={null}>
@@ -127,7 +150,7 @@ function InvitedPageInner() {
   const [attendingFilter, setAttendingFilter] = useState<AttendingFilter>('all');
   const [sentFilter, setSentFilter] = useState<YesNoFilter>('all');
   const [openedFilter, setOpenedFilter] = useState<YesNoFilter>('all');
-  const [presentFilter, setPresentFilter] = useState<YesNoFilter>('all');
+  const [presentFilter, setPresentFilter] = useState<PresentFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('alpha');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -155,7 +178,7 @@ function InvitedPageInner() {
     const opened = searchParams.get('opened');
     if (opened === 'yes' || opened === 'no') setOpenedFilter(opened);
     const present = searchParams.get('present');
-    if (present === 'yes' || present === 'no') setPresentFilter(present);
+    if (present === 'yes' || present === 'absent' || present === 'unmarked') setPresentFilter(present);
   }, [searchParams]);
 
   const filtered = useMemo(() => {
@@ -174,8 +197,9 @@ function InvitedPageInner() {
       if (sentFilter === 'no' && g.inviteSentAt) return false;
       if (openedFilter === 'yes' && !g.linkOpenedAt) return false;
       if (openedFilter === 'no' && g.linkOpenedAt) return false;
-      if (presentFilter === 'yes' && !g.presentAt) return false;
-      if (presentFilter === 'no' && g.presentAt) return false;
+      if (presentFilter === 'yes' && attendanceOf(g) !== 'present') return false;
+      if (presentFilter === 'absent' && attendanceOf(g) !== 'absent') return false;
+      if (presentFilter === 'unmarked' && attendanceOf(g)) return false;
       if (!q) return true;
       return g.fullName.toLowerCase().includes(q) || g.partnerName?.toLowerCase().includes(q);
     });
@@ -196,7 +220,7 @@ function InvitedPageInner() {
     if (attendingFilter !== 'all') parts.push(ATTENDING_FILTER_LABEL[attendingFilter]);
     if (sentFilter !== 'all') parts.push(sentFilter === 'yes' ? 'Invitation sent' : 'Invitation not sent');
     if (openedFilter !== 'all') parts.push(openedFilter === 'yes' ? 'Link opened' : 'Link not opened');
-    if (presentFilter !== 'all') parts.push(presentFilter === 'yes' ? 'Present' : 'Not present');
+    if (presentFilter !== 'all') parts.push(PRESENT_FILTER_LABEL[presentFilter]);
     return parts;
   }, [query, sideFilter, attendingFilter, sentFilter, openedFilter, presentFilter]);
 
@@ -244,17 +268,17 @@ function InvitedPageInner() {
 
   // A plain wa.me link that opens the admin's own WhatsApp with the message
   // ready. There's no delivery receipt, so blue means "opened", not "delivered".
-  async function handleProgramme(g: GuestRow, locale: Locale) {
-    window.open(buildProgrammeWaLink(g, locale), '_blank', 'noopener,noreferrer');
-    if (!(await recordProgramme(g, true))) toast.error("Opened WhatsApp, but couldn't record the programme as sent");
+  async function handleThanks(g: GuestRow, locale: Locale) {
+    window.open(buildThanksWaLink(g, locale), '_blank', 'noopener,noreferrer');
+    if (!(await recordThanks(g, true))) toast.error("Opened WhatsApp, but couldn't record the thank-you as sent");
   }
 
-  async function clearProgramme(g: GuestRow) {
-    if (!(await recordProgramme(g, false))) toast.error("Couldn't mark the programme as not sent");
+  async function clearThanks(g: GuestRow) {
+    if (!(await recordThanks(g, false))) toast.error("Couldn't mark the thank-you as not sent");
   }
 
-  async function recordProgramme(g: GuestRow, sent: boolean): Promise<boolean> {
-    const res = await fetch(`/api/admin/guests/${g.id}/programme`, {
+  async function recordThanks(g: GuestRow, sent: boolean): Promise<boolean> {
+    const res = await fetch(`/api/admin/guests/${g.id}/thanks`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sent }),
@@ -264,30 +288,30 @@ function InvitedPageInner() {
     return true;
   }
 
-  async function setPresent(g: GuestRow, present: boolean) {
+  async function setAttendance(g: GuestRow, attendance: Attendance) {
+    if (attendance === attendanceOf(g)) return;
     const name = g.fullName + (g.partnerName ? ` & ${g.partnerName}` : '');
-    const ok = await confirm(
-      present
-        ? { title: 'Mark as present?', description: `${name} will be marked as checked in at the event.`, confirmLabel: 'Mark present' }
-        : {
-            title: 'Clear present status?',
-            description: `${name} will no longer be marked as present — use this if it was marked by mistake.`,
-            confirmLabel: 'Clear',
-            danger: true,
-          }
-    );
-    if (!ok) return;
+    // Only ask when it would erase the time they arrived.
+    if (g.presentAt) {
+      const ok = await confirm({
+        title: attendance === 'absent' ? 'Mark as absent?' : 'Clear present status?',
+        description: `${name} will no longer be marked as present, and their arrival time will be removed.`,
+        confirmLabel: attendance === 'absent' ? 'Mark absent' : 'Clear',
+        danger: true,
+      });
+      if (!ok) return;
+    }
 
     const res = await fetch(`/api/admin/guests/${g.id}/present`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ present }),
-    });
-    if (!res.ok) {
-      toast.error('Could not update present status');
+      body: JSON.stringify({ attendance }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(`Couldn't update ${name}. Please try again.`);
       return;
     }
-    toast.success(present ? `${name} marked present` : 'Present status cleared');
+    toast.success(attendance ? `${name} marked ${attendance}` : `${name} is no longer marked`);
     load();
   }
 
@@ -315,7 +339,7 @@ function InvitedPageInner() {
 
   // Same colored pill as the read-only Badge (reuses its exact tone
   // classes) but clickable, with a chevron hinting it opens a menu — the
-  // "Send Programme" WhatsAppSendButton popup is the style reference for the menu.
+  // "Send Thank You" WhatsAppSendButton popup is the style reference for the menu.
   function AttendingBadgeMenu({ g }: { g: GuestRow }) {
     const current = g.rsvp?.attending ?? 'pending';
     const isUpdating = updatingId === g.id;
@@ -329,9 +353,7 @@ function InvitedPageInner() {
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium outline-none transition-opacity hover:opacity-80 disabled:opacity-50 ${badgeTones[attendingTone(current)]}`}
           >
             {attendingLabel(current)}
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <IconChevron />
           </button>
         </RadixMenu.Trigger>
         <RadixMenu.Portal>
@@ -357,30 +379,66 @@ function InvitedPageInner() {
     );
   }
 
+  function AttendanceMenu({ g }: { g: GuestRow }) {
+    const current = attendanceOf(g);
+    const item =
+      'flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-sm text-onyx outline-none transition-colors hover:bg-ivory data-[highlighted]:bg-ivory';
+    return (
+      <RadixMenu.Root>
+        <RadixMenu.Trigger asChild>
+          {current ? (
+            <button
+              type="button"
+              aria-label={`${g.fullName} is ${current}. Change`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium outline-none transition-opacity hover:opacity-80 ${badgeTones[current === 'present' ? 'green' : 'red']}`}
+            >
+              {current === 'present' ? 'Present' : 'Absent'}
+              <IconChevron />
+            </button>
+          ) : (
+            <Button variant="outline" size="sm" icon={<IconCheck width={14} height={14} />} aria-label={`Mark ${g.fullName} present or absent`}>
+              Present
+            </Button>
+          )}
+        </RadixMenu.Trigger>
+        <RadixMenu.Portal>
+          <RadixMenu.Content
+            align="end"
+            sideOffset={6}
+            className="z-50 min-w-[9rem] overflow-hidden rounded-xl border border-onyx/10 bg-white py-1.5 shadow-lg
+              data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95
+              data-[state=closed]:animate-out data-[state=closed]:fade-out"
+          >
+            {(['present', 'absent'] as const).map((value) => (
+              <RadixMenu.Item key={value} onSelect={() => setAttendance(g, value)} className={item}>
+                {value === 'present' ? 'Present' : 'Absent'}
+                {current === value && <IconCheck width={14} height={14} />}
+              </RadixMenu.Item>
+            ))}
+            {current && (
+              <RadixMenu.Item onSelect={() => setAttendance(g, null)} className={`${item} border-t border-onyx/10 !text-charcoal/60`}>
+                Clear
+              </RadixMenu.Item>
+            )}
+          </RadixMenu.Content>
+        </RadixMenu.Portal>
+      </RadixMenu.Root>
+    );
+  }
+
   function GuestActions({ g }: { g: GuestRow }) {
     return (
       <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
-        <WhatsAppSendButton
-          label="Send Programme"
-          onSend={(locale) => handleProgramme(g, locale)}
-          sentAt={g.programmeSentAt}
-          onClearSent={() => clearProgramme(g)}
-        />
-        {g.presentAt ? (
-          <button
-            type="button"
-            onClick={() => setPresent(g, false)}
-            title="Click to clear — e.g. if this was a mistake"
-            className="inline-flex items-center gap-1 rounded-full bg-green-600/10 px-2.5 py-1 text-[11px] font-medium text-green-700 transition-colors hover:bg-green-600/20"
-          >
-            <IconCheck width={12} height={12} />
-            Present
-          </button>
-        ) : (
-          <Button variant="outline" size="sm" icon={<IconCheck width={14} height={14} />} onClick={() => setPresent(g, true)}>
-            Present
-          </Button>
+        {/* It thanks them for coming, so not for guests who were absent. */}
+        {!g.absentAt && (
+          <WhatsAppSendButton
+            label="Send Thank You"
+            onSend={(locale) => handleThanks(g, locale)}
+            sentAt={g.thanksSentAt}
+            onClearSent={() => clearThanks(g)}
+          />
         )}
+        <AttendanceMenu g={g} />
       </div>
     );
   }
@@ -494,12 +552,13 @@ function InvitedPageInner() {
           </Select>
           <Select
             value={presentFilter}
-            onChange={(e) => setPresentFilter(e.target.value as YesNoFilter)}
+            onChange={(e) => setPresentFilter(e.target.value as PresentFilter)}
             className="w-auto min-w-[8.5rem]"
           >
-            <option value="all">Present or not</option>
+            <option value="all">Present or absent</option>
             <option value="yes">Present</option>
-            <option value="no">Not present</option>
+            <option value="absent">Absent</option>
+            <option value="unmarked">Not marked yet</option>
           </Select>
           <Select
             value={sortKey}

@@ -65,7 +65,7 @@ export default function Lightbox({
         >
           <button
             onClick={onClose}
-            className="absolute -top-10 right-0 text-xs uppercase tracking-widest text-ivory/70 hover:text-ivory"
+            className="absolute -top-12 right-0 min-h-11 px-2 text-sm font-semibold text-ivory hover:text-champagne-gold"
             aria-label={t('lightbox.closeAria')}
           >
             {t('lightbox.close')}
@@ -106,13 +106,13 @@ export default function Lightbox({
           {item.caption && <p className="mt-3 text-center text-sm text-ivory/70">{item.caption}</p>}
 
           <div className="mt-4 flex items-center justify-between text-ivory/60">
-            <button onClick={() => onNavigate((index - 1 + items.length) % items.length)} className="text-xs uppercase tracking-widest hover:text-champagne-gold" aria-label={t('lightbox.prevAria')}>
+            <button onClick={() => onNavigate((index - 1 + items.length) % items.length)} className="min-h-11 min-w-11 px-2 text-sm font-semibold text-ivory hover:text-champagne-gold" aria-label={t('lightbox.prevAria')}>
               {t('lightbox.prev')}
             </button>
             <span className="eyebrow text-[10px] text-ivory/40">
               {String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
             </span>
-            <button onClick={() => onNavigate((index + 1) % items.length)} className="text-xs uppercase tracking-widest hover:text-champagne-gold" aria-label={t('lightbox.nextAria')}>
+            <button onClick={() => onNavigate((index + 1) % items.length)} className="min-h-11 min-w-11 px-2 text-sm font-semibold text-ivory hover:text-champagne-gold" aria-label={t('lightbox.nextAria')}>
               {t('lightbox.next')}
             </button>
           </div>

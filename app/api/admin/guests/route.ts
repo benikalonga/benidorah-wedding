@@ -1,24 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { prisma } from '@/lib/db';
+import { getAbsentTimes } from '@/lib/absent';
 import { requireAdmin, isSession } from '@/lib/adminGuard';
 import { guestInputSchema } from '@/lib/validation';
-import { getProgrammeSentTimes } from '@/lib/programmeSent';
+import { getThanksSentTimes } from '@/lib/thanksSent';
 import { generateUniqueInviteCode } from '@/lib/inviteCode';
 
 export async function GET() {
   const session = await requireAdmin();
   if (!isSession(session)) return session;
 
-  const [guests, programmeSent] = await Promise.all([
+  const [guests, thanksSent, absent] = await Promise.all([
     prisma.guest.findMany({
       include: { table: true, rsvp: true },
       orderBy: { createdAt: 'desc' },
     }),
-    getProgrammeSentTimes(),
+    getThanksSentTimes(),
+    getAbsentTimes(),
   ]);
   return NextResponse.json({
-    guests: guests.map((g) => ({ ...g, programmeSentAt: programmeSent.get(g.id) ?? null })),
+    guests: guests.map((g) => ({
+      ...g,
+      thanksSentAt: thanksSent.get(g.id) ?? null,
+      absentAt: g.presentAt ? null : absent.get(g.id) ?? null,
+    })),
   });
 }
 

@@ -1,13 +1,12 @@
-import { existsSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   buildInvitationUrl,
   buildInvitationMessage,
   buildInvitationWaLink,
-  buildProgrammeMessage,
-  buildProgrammeWaLink,
   buildReminderMessage,
   buildReminderWaLink,
+  buildThanksMessage,
+  buildThanksWaLink,
 } from '@/lib/invitation';
 
 const guest = {
@@ -85,25 +84,24 @@ describe('Reminder message', () => {
   });
 });
 
-describe('Programme message', () => {
-  const weddingMorning = new Date(2026, 11, 23, 9, 0);
+describe('Thank-you message', () => {
+  const christmas = new Date(2026, 11, 25, 9, 0);
 
-  it.each(['en', 'fr'] as const)('links the %s page first, then a PDF that exists', (locale) => {
-    const message = buildProgrammeMessage(guest, locale, weddingMorning);
-    const links = message.match(/https?:\/\/\S+/g)!;
-    expect(links).toEqual([
-      `http://localhost:3000/programme?lang=${locale}`,
-      `http://localhost:3000/files/beni-dorah-programme-${locale}.pdf`,
-    ]);
-    expect(existsSync(`public${new URL(links[1]).pathname}`)).toBe(true);
-  });
-
-  it('opens with the usual greeting', () => {
-    expect(buildProgrammeMessage(guest, 'en', weddingMorning)).toMatch(/^Good day Thandiwe Nkosi!\n\nToday is the day!/);
-    expect(buildProgrammeMessage(guest, 'fr', weddingMorning)).toMatch(/^Bonjour Thandiwe Nkosi !/);
+  it('greets without a name, with a personal link to the photo page', () => {
+    const en = buildThanksMessage(guest, 'en', christmas);
+    const fr = buildThanksMessage(guest, 'fr', christmas);
+    expect(en).toMatch(/^Good day!\n\nThank you/);
+    expect(en + fr).not.toContain('Thandiwe');
+    expect(en).toContain('Merry Christmas');
+    expect(en).toMatch(/The Kalongas$/);
+    expect(fr).toMatch(/^Bonjour !\n\nMerci/);
+    expect(fr).toContain('Joyeux Noël');
+    expect(fr).toMatch(/Les Kalonga$/);
+    expect(en.match(/https?:\/\/\S+/g)).toEqual(['http://localhost:3000/AbC12xyz/share?lang=en']);
+    expect(fr.match(/https?:\/\/\S+/g)).toEqual(['http://localhost:3000/AbC12xyz/share?lang=fr']);
   });
 
   it('builds a wa.me link', () => {
-    expect(buildProgrammeWaLink(guest, 'en')).toMatch(/^https:\/\/wa\.me\/27821234567\?text=/);
+    expect(buildThanksWaLink(guest, 'en')).toMatch(/^https:\/\/wa\.me\/27821234567\?text=/);
   });
 });

@@ -26,7 +26,7 @@ export interface ShareGuest {
 
 /**
  * Once the admin's opening date has passed: who are you → are you here → your seat and the photos.
- * After the wedding there is only one question left: who are you.
+ * After the wedding anyone can look at the photos, and only sharing asks who you are.
  */
 export default function SharePage({
   window,
@@ -64,7 +64,8 @@ export default function SharePage({
   const over = window === 'over';
   const ready = !!guest?.canShare && window !== 'early';
   const step = window === 'open' && !ready ? (guest ? 2 : 1) : null;
-  const inGallery = useInGallery(ready);
+  const showGallery = ready || over;
+  const inGallery = useInGallery(showGallery);
 
   return (
     <main className="min-h-screen">
@@ -75,14 +76,15 @@ export default function SharePage({
         <LocaleToggle />
       </header>
 
-      <div className={`mx-auto max-w-5xl px-5 pt-4 sm:px-8 ${ready ? 'pb-32' : 'pb-20'}`}>
-        {over && <ThanksHero name={guest?.name} />}
+      <div className={`mx-auto max-w-5xl px-5 pt-4 sm:px-8 ${showGallery ? 'pb-32' : 'pb-20'}`}>
+        {over && <ThanksHero />}
         <div className="text-center">
           {!over && (
             <h1 className="section-title text-4xl text-onyx sm:text-5xl">
               {guest ? t('guide.helloTitle').replace('{name}', guest.name) : t('guide.title')}
             </h1>
           )}
+          {over && guest && <p className="mt-6 text-base text-charcoal/80">{t('thanks.sharingAs').replace('{name}', guest.name)}</p>}
           {guest && (
             <button
               type="button"
@@ -109,7 +111,7 @@ export default function SharePage({
         )}
 
         {over && !guest && (
-          <div className="mx-auto mt-10 max-w-md text-center">
+          <div id="photos" className="mx-auto mt-10 max-w-md scroll-mt-6 text-center">
             <h2 className="section-title text-2xl text-onyx">{t('guide.shareTitle')}</h2>
             <p className="mt-2 text-base text-charcoal/80">{t('thanks.findOnce')}</p>
           </div>
@@ -163,7 +165,12 @@ export default function SharePage({
                 </div>
               </section>
             )}
-            <MomentsBoard key={guest.groupKey} ownKey={guest.groupKey} initialMoments={moments} />
+          </>
+        )}
+
+        {showGallery && (
+          <>
+            <MomentsBoard key={guest?.groupKey ?? 'visitor'} ownKey={guest?.groupKey} initialMoments={moments} />
             <p className="mt-14 text-center">
               <a href="/" className="inline-flex min-h-11 items-center text-sm text-charcoal/80 underline underline-offset-4 hover:text-onyx">
                 {t('guide.website')}
@@ -172,7 +179,8 @@ export default function SharePage({
           </>
         )}
       </div>
-      {ready && <GuestMenu seatHref={over ? undefined : '/share/seat'} shareHref="/share" active={inGallery ? 'gallery' : 'photos'} />}
+      {/* No path: a full link would reload pages opened with ?lang= and lose photos not sent yet. */}
+      {showGallery && <GuestMenu seatHref={over ? undefined : '/share/seat'} shareHref="" active={inGallery ? 'gallery' : 'photos'} />}
     </main>
   );
 }

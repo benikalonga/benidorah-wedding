@@ -45,7 +45,7 @@ export default function GuestMenu({
 }: {
   /** Left out after the wedding. */
   seatHref?: string;
-  /** The page with the photo picker (#photos) and everyone's photos (#gallery). */
+  /** The page with the photo picker (#photos) and everyone's photos (#gallery); empty when already on it. */
   shareHref: string;
   active?: GuestMenuItem;
   /** Part of the page's own layout instead of floating over it. */

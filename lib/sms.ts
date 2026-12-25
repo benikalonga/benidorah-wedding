@@ -7,7 +7,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://benidorah.com';
 export function defaultWeddingSms(): string {
   return (
     'Thank you for celebrating with us, and Merry Christmas! Please share your photos: ' +
-    `${SITE_URL}/share?lang=en The Kalonga's Family`
+    `${SITE_URL}/share?lang=en The Kalongas`
   );
 }
 

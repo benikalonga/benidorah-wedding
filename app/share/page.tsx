@@ -37,7 +37,11 @@ export default async function Page({ searchParams: { lang } }: Props) {
   const over = window === 'over';
   const canShare = !!guest && (over || !!guest.presentAt);
 
-  const [moments, seatPlan] = canShare ? await Promise.all([getSharedMoments(), over ? null : getSeatPlan(guest.id)]) : [[], null];
+  // After the wedding everyone's photos are open to all, as they are on the main page.
+  const [moments, seatPlan] = await Promise.all([
+    canShare || over ? getSharedMoments() : [],
+    canShare && !over ? getSeatPlan(guest.id) : null,
+  ]);
 
   return (
     <LocaleProvider initialLocale={lang === 'fr' || lang === 'en' ? lang : undefined}>

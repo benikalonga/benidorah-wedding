@@ -1,6 +1,6 @@
 // Invitation WhatsApp message builder for the admin Guests page's "Send
-// Invitation" button and the Invited/RSVPs page's "Resend", "Reminder"
-// and "Send Programme" buttons.
+// Invitation" button and the Invited/RSVPs page's "Send Thank
+// You" button.
 //
 // This deliberately does NOT go through the WhatsApp Cloud API (see the
 // removed lib/whatsapp.ts) — it builds a plain wa.me "click to chat" link
@@ -123,24 +123,21 @@ const REMINDER_BUILDERS: Record<
     `Avec tout notre amour,\nBeni & Dorah`,
 };
 
-// A wa.me link can't attach a file, so the PDF goes in as a link that opens it.
-// The page comes first: WhatsApp previews the first link in a message.
-const PROGRAMME_BUILDERS: Record<
+// After the wedding: thanks, Christmas wishes, and (without naming them) the guest's own way to the photo page.
+const THANKS_BUILDERS: Record<
   Locale,
-  (greeting: string, name: string, countdown: string, page: string, pdf: string) => string
+  (greeting: string, link: string) => string
 > = {
-  en: (greeting, name, countdown, page, pdf) =>
-    `${greeting} ${name}!\n\n` +
-    `${countdown} Here is the programme of our wedding.\n\n` +
-    `View it online: ${page}\n\n` +
-    `Open the PDF: ${pdf}\n\n` +
-    `With all our love,\nBeni & Dorah`,
-  fr: (greeting, name, countdown, page, pdf) =>
-    `${greeting} ${name} !\n\n` +
-    `${countdown} Voici le programme de notre mariage.\n\n` +
-    `Le voir en ligne : ${page}\n\n` +
-    `Ouvrir le PDF : ${pdf}\n\n` +
-    `Avec tout notre amour,\nBeni & Dorah`,
+  en: (greeting, link) =>
+    `${greeting}!\n\n` +
+    `Thank you from the bottom of our hearts for celebrating our wedding with us. Your presence made the day unforgettable. We wish you and your loved ones a Merry Christmas, full of peace, love and blessings.\n\n` +
+    `We would love to see the day through your eyes. Please share your photos and videos with us here: ${link}\n\n` +
+    `With all our love,\nThe Kalongas`,
+  fr: (greeting, link) =>
+    `${greeting} !\n\n` +
+    `Merci du fond du cœur d'avoir célébré notre mariage avec nous. Votre présence a rendu cette journée inoubliable. Nous vous souhaitons, à vous et à vos proches, un Joyeux Noël rempli de paix, d'amour et de bénédictions.\n\n` +
+    `Nous aimerions revivre cette journée à travers vos yeux. Partagez vos photos et vidéos avec nous ici : ${link}\n\n` +
+    `Avec tout notre amour,\nLes Kalonga`,
 };
 
 /**
@@ -180,17 +177,15 @@ export function buildReminderMessage(
   );
 }
 
-export function buildProgrammeMessage(
+/** The link opens the photo page as this guest, so they never have to find their invitation. */
+export function buildThanksMessage(
   guest: InvitationGuest,
   locale: Locale,
   now: Date = new Date(),
 ): string {
-  return PROGRAMME_BUILDERS[locale](
+  return THANKS_BUILDERS[locale](
     reminderGreeting(locale, now),
-    greetingName(guest),
-    countdown(locale, now),
-    `${SITE_URL}/programme?lang=${locale}`,
-    `${SITE_URL}/files/beni-dorah-programme-${locale}.pdf`,
+    `${SITE_URL}/${guest.userHashCode}/share?lang=${locale}`,
   );
 }
 
@@ -214,9 +209,9 @@ export function buildReminderWaLink(
   return buildWaLink(guest.phoneNumber, buildReminderMessage(guest, locale));
 }
 
-export function buildProgrammeWaLink(
+export function buildThanksWaLink(
   guest: InvitationGuest,
   locale: Locale,
 ): string {
-  return buildWaLink(guest.phoneNumber, buildProgrammeMessage(guest, locale));
+  return buildWaLink(guest.phoneNumber, buildThanksMessage(guest, locale));
 }
